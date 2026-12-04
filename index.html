@@ -584,7 +584,7 @@
         STYLES.map(function (s) {
           return '<button class="style-opt' + (cur === s.id ? " on" : "") + '" data-style="' + s.id + '" aria-pressed="' + (cur === s.id) + '"><b>' + esc(s.name) + "</b><span>" + esc(s.about) + "</span></button>";
         }).join("") +
-        (data.settings.sendOk ? "" : '<p class="faint">The text of this dream goes to the Victis AI server and on to Anthropic\'s Claude to write the reading. Victis doesn\'t keep it. Nothing else from your journal is sent.</p>') +
+        (data.settings.sendOk ? "" : '<p class="faint">Only this dream\'s text goes to the Victis AI server, then to Anthropic\'s Claude to write the reading. Victis keeps neither the dream nor the reading, and nothing else from your journal is sent. The reading is saved with the dream, only on this phone.</p>') +
         '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="send">Read it</button><button class="btn ghost" data-act="close-sheet">Cancel</button></div>' +
         "</div></div>"
       );
@@ -664,6 +664,13 @@
       "<p>The sleep sounds are made on this phone in code, the alarm and timers run on the phone, and the sleep log and patterns never leave it. None of it needs the internet.</p>" +
       "<p>Speaking a dream is turned into text by Whisper running on this phone, offline. The free themes are matched on the phone too.</p>" +
       "<p>An AI reading sends only that one dream's text, and only when you ask for it. Readings are interpretation, not science.</p>" +
+      "</div>";
+
+    html += '<h2>What happens to a dream</h2><div class="card small">' +
+      "<p style=\"margin-top:0\">Your dreams are yours. They're kept on this phone and nowhere else: no account, no cloud sync, no phone backup to Google, and nothing that builds a picture of you over time.</p>" +
+      "<p>When you ask for a reading, that one dream's text goes to the Victis AI server and on to Anthropic's Claude. The server keeps neither the dream nor the reading, and no record of when you asked. All it keeps is your block balance, or for free Wild Dreams, how many you've used this month, by day, cleared each month.</p>" +
+      "<p>Anthropic gets the dream with an anonymous ID that changes every month, so your dreams can't be linked together over time. Its API terms say it doesn't train its AI on them and deletes them within 30 days, unless its safety checks flag one, when it can keep it up to 2 years.</p>" +
+      "<p>Delete one dream or all of them below and they're gone from this phone. Removing your AI key deletes everything the server has from it.</p>" +
       "</div>";
 
     if (s.aiKey) {
@@ -1410,7 +1417,7 @@
         break;
       case "wild":
         if (!e) return;
-        if (!data.settings.sendOk && !confirm("The text of this dream goes to the Victis AI server and on to Anthropic's Claude to write the reading. Victis doesn't keep it. Nothing else from your journal is sent. Send it?")) return;
+        if (!data.settings.sendOk && !confirm("Only this dream's text goes to the Victis AI server, then to Anthropic's Claude to write the reading. Victis keeps neither the dream nor the reading, and nothing else from your journal is sent. The reading is saved with the dream, only on this phone. Send it?")) return;
         data.settings.sendOk = true;
         save();
         readDream(e, "wild");
