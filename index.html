@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Dream Journal</title>
+  <meta name="description" content="Speak your dream when you wake. It's written down on your phone and kept as a dated journal. Free, no account." />
+  <meta name="theme-color" content="#0b0a1a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon-192.png" />
+  <style>
+    /* System fonts only: nothing is loaded from outside the app. */
+    :root {
+      --bg: #0b0a1a;
+      --bg2: #14122b;
+      --card: #1a1836;
+      --card2: #221f45;
+      --line: #2e2a5a;
+      --text: #ece9ff;
+      --soft: #a9a4d6;
+      --faint: #77729f;
+      --accent: #b7a6ff;
+      --accent2: #7d6bff;
+      --warm: #ffcf8a;
+      --danger: #ff8a9a;
+      --ok: #8fe3c0;
+      --radius: 16px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); }
+    body { min-height: 100vh; background: radial-gradient(120% 70% at 50% 0%, #1d1946 0%, var(--bg) 60%) fixed; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--accent); }
+    #app { max-width: 640px; margin: 0 auto; padding: 16px 16px 96px; min-height: 100vh; }
+    h1 { font-size: 24px; margin: 8px 0 4px; letter-spacing: 0.2px; }
+    h2 { font-size: 18px; margin: 20px 0 8px; }
+    h3 { font-size: 15px; margin: 14px 0 6px; color: var(--soft); font-weight: 600; }
+    p { margin: 6px 0 10px; }
+    .soft { color: var(--soft); }
+    .faint { color: var(--faint); font-size: 14px; }
+    .small { font-size: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 10px 0; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .spread { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .btn { min-height: 48px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); }
+    .btn.primary { background: linear-gradient(135deg, var(--accent2), #9b7dff); border-color: transparent; color: #fff; font-weight: 600; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--danger); border-color: #5a2a3a; background: transparent; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .link { background: none; border: none; color: var(--accent); padding: 12px 4px; min-height: 48px; text-decoration: underline; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #2a2656; color: var(--soft); border: 1px solid transparent; }
+    button.chip { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+    button.chip.on { background: var(--accent2); color: #fff; }
+    textarea, input[type=text], input[type=date], input[type=search] {
+      width: 100%; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 48px;
+    }
+    textarea { min-height: 220px; resize: vertical; line-height: 1.55; }
+    label { display: block; margin: 12px 0 4px; color: var(--soft); font-size: 14px; }
+    .notice { background: #241f12; border: 1px solid #5a4a20; color: var(--warm); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+    .error { background: #2a1420; border: 1px solid #5a2a3a; color: var(--danger); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+
+    /* Record */
+    .record { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6vh; }
+    .moon { width: min(68vw, 260px); height: min(68vw, 260px); border-radius: 50%; border: none; color: #fff;
+      background: radial-gradient(circle at 35% 30%, #c9bcff 0%, #8a74ff 45%, #4b3bb8 100%);
+      box-shadow: 0 0 0 10px rgba(139,116,255,0.12), 0 20px 60px rgba(90,70,220,0.45);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 20px; font-weight: 600;
+      transition: transform 0.15s ease; position: relative; }
+    .moon:active { transform: scale(0.97); }
+    .moon .big { font-size: 22px; }
+    .moon .sub { font-size: 14px; font-weight: 400; opacity: 0.85; }
+    .moon.rec { background: radial-gradient(circle at 35% 30%, #ffd0d8 0%, #ff7d95 45%, #b8324f 100%); box-shadow: 0 0 0 calc(10px + var(--lvl, 0) * 26px) rgba(255,125,149,0.18), 0 20px 60px rgba(220,70,100,0.4); }
+    .moon.busy { background: radial-gradient(circle at 35% 30%, #d8d4ff 0%, #6f66b8 60%, #3a3577 100%); animation: breathe 2.4s ease-in-out infinite; }
+    @keyframes breathe { 50% { box-shadow: 0 0 0 22px rgba(139,116,255,0.10), 0 20px 60px rgba(90,70,220,0.45); } }
+    .timer { font-variant-numeric: tabular-nums; font-size: 30px; font-weight: 300; }
+    .under { margin-top: 26px; max-width: 420px; }
+    .last { text-align: left; width: 100%; max-width: 520px; margin-top: 28px; }
+
+    /* Journal */
+    .month { margin: 22px 0 6px; color: var(--soft); font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+    .entry { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 8px 0; min-height: 48px; }
+    .entry .d { color: var(--faint); font-size: 13px; }
+    .entry .t { font-weight: 600; margin: 2px 0; }
+    .entry .x { color: var(--soft); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .dreamtext { white-space: pre-wrap; font-size: 17px; line-height: 1.65; }
+    .reading { white-space: pre-wrap; line-height: 1.6; }
+    .reading-head { color: var(--accent); font-weight: 600; font-size: 14px; }
+    .bar { height: 8px; border-radius: 999px; background: #2a2656; overflow: hidden; margin: 4px 0 10px; }
+    .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+
+    /* Bottom navigation */
+    nav { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(11,10,26,0.94); border-top: 1px solid var(--line);
+      display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); backdrop-filter: blur(8px); }
+    nav .in { display: flex; max-width: 640px; width: 100%; }
+    nav button { flex: 1; background: none; border: none; color: var(--faint); padding: 10px 4px 12px; min-height: 60px; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    nav button .i { font-size: 20px; line-height: 1; }
+    nav button.on { color: var(--accent); }
+    .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+    .sheet { background: var(--bg2); border: 1px solid var(--line); border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); width: 100%; max-width: 640px; max-height: 88vh; overflow: auto; }
+    .style-opt { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0; min-height: 48px; }
+    .style-opt.on { border-color: var(--accent); background: var(--card2); }
+    .style-opt b { display: block; }
+    .style-opt span { color: var(--soft); font-size: 14px; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  </style>
+</head>
+<body>
+<div id="app"><div class="record"><h1>Dream Journal</h1><p class="soft">Loading…</p></div></div>
+<nav id="nav" aria-label="Main"></nav>
+<script src="themes.js"></script>
+<script>
+/*
+ * Dream Journal. Everything lives on the phone: dreams are kept in this app's own storage and never sent
+ * anywhere, apart from the one paid AI reading the person asks for, which sends only that dream's text to
+ * the Victis brain (https://systems-api.victis.systems): Wild Dream Mode free 5 times a month, otherwise paid with AI
+ * blocks.
+ *
+ * Speaking a dream uses the DreamVoice plugin in the Android app: it records on the phone and turns the
+ * speech into text with Whisper running on the phone itself, offline. In a browser there's no plugin, so
+ * the dream is typed instead (the browser's own speech recognition is never used, because it can send audio
+ * to Google).
+ */
+(function () {
+  "use strict";
+
+  var STORE_KEY = "dreamjournal.v1";
+  var BRAIN = "https://systems-api.victis.systems/api";
+  var STYLES = [
+    { id: "plain", name: "Plain", about: "Clear and direct: the feelings, the people and symbols, and what it might be about." },
+    { id: "gentle", name: "Gentle", about: "Warm and calm, like a kind friend who knows about dreams." },
+    { id: "symbols", name: "Symbols", about: "A deeper read of each symbol, with a few possible meanings for each." },
+    { id: "questions", name: "Questions", about: "A short read, then questions to think about against your own life." },
+    { id: "wild", name: "Wild Dream Mode", about: "For really strange dreams: a playful read, then a real analysis of it. Free 5 times a month. Interpretation, not science." },
+  ];
+  var MOODS = ["Calm", "Happy", "Scary", "Sad", "Strange", "Confusing", "Vivid", "Lucid"];
+
+  // ---- Storage -------------------------------------------------------------------------------------------
+  var data = load();
+  function blank() {
+    return { entries: [], settings: { style: "plain", aiKey: null, balance: null, remaining: null, freeWild: null, sendOk: false } };
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return blank();
+      var d = JSON.parse(raw);
+      var b = blank();
+      if (!d || !Array.isArray(d.entries)) return b;
+      d.settings = Object.assign(b.settings, d.settings || {});
+      return d;
+    } catch (e) {
+      return blank();
+    }
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      return true;
+    } catch (e) {
+      toast("Couldn't save. Your phone may be out of space.");
+      return false;
+    }
+  }
+
+  // ---- Small helpers -------------------------------------------------------------------------------------
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function niceDate(ymd) {
+    var p = String(ymd || "").split("-");
+    if (p.length !== 3) return ymd || "";
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  }
+  function monthOf(ymd) {
+    var p = String(ymd || "").split("-");
+    var d = new Date(+p[0], +p[1] - 1, 1);
+    return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  }
+  function when(ms) {
+    return new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function clock(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    return Math.floor(sec / 60) + ":" + pad(sec % 60);
+  }
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function titleOf(e) {
+    if (e.title) return e.title;
+    var t = String(e.text || "").trim().split(/[.!?\n]/)[0];
+    return t.length > 60 ? t.slice(0, 57) + "…" : t || "Untitled dream";
+  }
+  function byNewest(a, b) {
+    return (b.date || "").localeCompare(a.date || "") || (b.created || 0) - (a.created || 0);
+  }
+  function find(id) {
+    for (var i = 0; i < data.entries.length; i++) if (data.entries[i].id === id) return data.entries[i];
+    return null;
+  }
+  var toastTimer;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "toast";
+      t.setAttribute("role", "status");
+      t.style.cssText = "position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#2b2758;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;max-width:90vw;text-align:center";
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.style.display = "none"; }, 3200);
+  }
+
+  // ---- Voice (Android only) ------------------------------------------------------------------------------
+  function voice() {
+    var cap = window.Capacitor;
+    if (!cap || typeof cap.isPluginAvailable !== "function" || !cap.isPluginAvailable("DreamVoice")) return null;
+    return function (method, args) { return cap.nativePromise("DreamVoice", method, args || {}); };
+  }
+  var rec = { state: "idle", seconds: 0, level: 0, progress: 0, poll: null, error: null };
+
+  function startRecording() {
+    var v = voice();
+    if (!v) { openDraft("", "typed"); return; }
+    rec.error = null;
+    v("start").then(function () {
+      rec.state = "recording";
+      rec.seconds = 0;
+      rec.level = 0;
+      pollVoice();
+      render();
+    }, function (err) {
+      rec.state = "idle";
+      rec.error = (err && err.message) || "Couldn't start recording.";
+      render();
+    });
+  }
+  function stopRecording() {
+    var v = voice();
+    if (!v) return;
+    rec.state = "transcribing";
+    rec.progress = 0;
+    render();
+    v("stop").then(function (r) {
+      stopPoll();
+      rec.state = "idle";
+      var text = String((r && r.text) || "").trim();
+      if (!text) {
+        rec.error = "Nothing came through. Try again a little closer to the phone, or type it.";
+        render();
+        return;
+      }
+      openDraft(text, "voice", r && r.seconds);
+    }, function (err) {
+      stopPoll();
+      rec.state = "idle";
+      rec.error = (err && err.message) || "Couldn't write the dream down.";
+      render();
+    });
+  }
+  function cancelRecording() {
+    var v = voice();
+    stopPoll();
+    rec.state = "idle";
+    if (v) v("cancel").catch(function () {});
+    render();
+  }
+  function pollVoice() {
+    stopPoll();
+    var v = voice();
+    rec.poll = setInterval(function () {
+      v("status").then(function (s) {
+        if (!s) return;
+        rec.seconds = s.seconds || 0;
+        rec.level = Math.min(1, s.level || 0);
+        rec.progress = s.progress || 0;
+        var moon = document.getElementById("moon");
+        if (moon) moon.style.setProperty("--lvl", rec.level.toFixed(2));
+        var t = document.getElementById("rec-time");
+        if (t) t.textContent = clock(rec.seconds);
+        var p = document.getElementById("rec-progress");
+        if (p) p.textContent = rec.progress ? Math.round(rec.progress) + "%" : "";
+      }, function () {});
+    }, 150);
+  }
+  function stopPoll() {
+    if (rec.poll) clearInterval(rec.poll);
+    rec.poll = null;
+  }
+
+  // ---- Views ---------------------------------------------------------------------------------------------
+  // view: record | draft | journal | entry | edit | patterns | settings
+  var view = { name: "record" };
+  var draft = null;
+  var stack = [];
+  var search = "";
+  var sheet = null; // { kind: "style", entryId } or { kind: "send", entryId, style }
+  var busy = {};
+  var flash = null;
+
+  function go(name, extra, replace) {
+    if (!replace) stack.push(view);
+    view = Object.assign({ name: name }, extra || {});
+    flash = null;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function tab(name) {
+    stack = [];
+    view = { name: name };
+    flash = null;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function back() {
+    if (sheet) { sheet = null; render(); return true; }
+    if (rec.state === "recording") { cancelRecording(); return true; }
+    if (stack.length) {
+      view = stack.pop();
+      render();
+      return true;
+    }
+    if (view.name !== "record") { tab("record"); return true; }
+    return false;
+  }
+  window.dreamJournalBack = back;
+
+  function openDraft(text, source, seconds) {
+    draft = { id: null, date: today(), title: "", text: text || "", moods: [], source: source || "typed", seconds: seconds || 0 };
+    go("draft");
+  }
+
+  function render() {
+    var app = document.getElementById("app");
+    var html = "";
+    switch (view.name) {
+      case "draft": html = viewDraft(); break;
+      case "journal": html = viewJournal(); break;
+      case "entry": html = viewEntry(find(view.id)); break;
+      case "edit": html = viewDraft(); break;
+      case "patterns": html = viewPatterns(); break;
+      case "settings": html = viewSettings(); break;
+      default: html = viewRecord();
+    }
+    app.innerHTML = html + (sheet ? viewSheet() : "");
+    renderNav();
+  }
+
+  function renderNav() {
+    var tabs = [
+      ["record", "☾", "Record"],
+      ["journal", "▤", "Journal"],
+      ["patterns", "✦", "Patterns"],
+      ["settings", "⚙", "Settings"],
+    ];
+    var current = view.name === "entry" || view.name === "edit" ? "journal" : view.name === "draft" ? "record" : view.name;
+    document.getElementById("nav").innerHTML =
+      '<div class="in">' +
+      tabs.map(function (t) {
+        return '<button data-tab="' + t[0] + '" class="' + (current === t[0] ? "on" : "") + '"' + (current === t[0] ? ' aria-current="page"' : "") + '><span class="i" aria-hidden="true">' + t[1] + "</span>" + t[2] + "</button>";
+      }).join("") +
+      "</div>";
+  }
+
+  function viewRecord() {
+    var hasVoice = !!voice();
+    var moon;
+    if (rec.state === "recording") {
+      moon = '<button id="moon" class="moon rec" data-act="stop" aria-label="Done, write my dream down"><span class="timer" id="rec-time">' + clock(rec.seconds) + '</span><span class="sub">Tap when you\'re done</span></button>';
+    } else if (rec.state === "transcribing") {
+      moon = '<div id="moon" class="moon busy" role="status"><span class="big">Writing it down…</span><span class="sub" id="rec-progress"></span></div>';
+    } else if (hasVoice) {
+      moon = '<button id="moon" class="moon" data-act="start"><span class="big">Tell your dream</span><span class="sub">Tap and speak</span></button>';
+    } else {
+      moon = '<button id="moon" class="moon" data-act="type"><span class="big">Write your dream</span><span class="sub">Tap to start</span></button>';
+    }
+    var under = "";
+    if (rec.state === "recording") {
+      under = '<p class="soft">Say everything you remember, in any order. Feelings count too.</p><button class="btn ghost" data-act="cancel">Cancel</button>';
+    } else if (rec.state === "transcribing") {
+      under = '<p class="soft">Whisper is turning your words into text, on this phone. Nothing leaves it.</p>';
+    } else if (hasVoice) {
+      under = '<p class="soft">Speak it as soon as you wake, before it fades. It\'s written down on your phone, offline.</p><button class="link" data-act="type">Type it instead</button>';
+    } else {
+      under = '<p class="faint">Speaking your dream works in the Android app. Here you type it.</p>';
+    }
+    var err = rec.error ? '<div class="error" role="alert">' + esc(rec.error) + "</div>" : "";
+    var last = data.entries.slice().sort(byNewest)[0];
+    var lastHtml = last
+      ? '<div class="last"><h3>Last dream</h3><button class="entry" data-open="' + esc(last.id) + '"><div class="d">' + esc(niceDate(last.date)) + '</div><div class="t">' + esc(titleOf(last)) + '</div><div class="x">' + esc(last.text) + "</div></button></div>"
+      : "";
+    return '<div class="record"><h1>Dream Journal</h1>' + moon + '<div class="under">' + err + under + "</div>" + lastHtml + "</div>";
+  }
+
+  function viewDraft() {
+    var d = draft;
+    if (!d) return viewRecord();
+    var isEdit = view.name === "edit";
+    var themes = DreamThemes.analyze(d.text).themes;
+    return (
+      "<h1>" + (isEdit ? "Edit dream" : "Your dream") + "</h1>" +
+      (d.source === "voice" && !isEdit ? '<p class="soft small">Here\'s what Whisper heard. Fix anything it got wrong, add what you remember, then save.</p>' : "") +
+      '<label for="f-text">The dream</label>' +
+      '<textarea id="f-text" data-field="text" placeholder="What happened? Who was there? How did it feel?">' + esc(d.text) + "</textarea>" +
+      '<label for="f-title">Title (optional)</label>' +
+      '<input type="text" id="f-title" data-field="title" maxlength="80" value="' + esc(d.title) + '" placeholder="' + esc(titleOf({ text: d.text })) + '" />' +
+      '<label for="f-date">Date you woke up</label>' +
+      '<input type="date" id="f-date" data-field="date" value="' + esc(d.date) + '" max="' + today() + '" />' +
+      "<label>How it felt</label>" +
+      '<div class="chips">' +
+      MOODS.map(function (m) {
+        var on = d.moods.indexOf(m) >= 0;
+        return '<button class="chip' + (on ? " on" : "") + '" data-mood="' + m + '" aria-pressed="' + on + '">' + m + "</button>";
+      }).join("") +
+      "</div>" +
+      (themes.length ? '<h3>Themes so far</h3><div class="chips">' + themes.map(function (t) { return '<span class="chip">' + esc(t.name) + "</span>"; }).join("") + "</div>" : "") +
+      '<div class="row" style="margin-top:18px"><button class="btn primary" data-act="save-draft">Save</button><button class="btn ghost" data-act="discard-draft">' + (isEdit ? "Cancel" : "Discard") + "</button></div>"
+    );
+  }
+
+  function viewJournal() {
+    var list = data.entries.slice().sort(byNewest);
+    var q = search.trim().toLowerCase();
+    if (q) list = list.filter(function (e) { return (e.text + " " + (e.title || "") + " " + (e.moods || []).join(" ")).toLowerCase().indexOf(q) >= 0; });
+    var html = '<h1>Journal</h1><p class="faint">' + data.entries.length + (data.entries.length === 1 ? " dream" : " dreams") + ", kept on this phone.</p>";
+    if (data.entries.length) {
+      html += '<label for="f-search" class="sr">Search your dreams</label><input type="search" id="f-search" data-field="search" placeholder="Search your dreams" value="' + esc(search) + '" />';
+    }
+    if (!data.entries.length) {
+      return html + '<div class="card"><p>No dreams yet.</p><p class="soft small">Tomorrow morning, open the app and tap the moon before you do anything else.</p><button class="btn primary" data-tab="record">Record one</button></div>';
+    }
+    if (!list.length) return html + '<p class="soft">Nothing matches that.</p>';
+    var month = "";
+    list.forEach(function (e) {
+      var m = monthOf(e.date);
+      if (m !== month) { month = m; html += '<div class="month">' + esc(m) + "</div>"; }
+      var tags = DreamThemes.analyze(e.text).themes.slice(0, 3).map(function (t) { return '<span class="chip">' + esc(t.name) + "</span>"; }).join("");
+      html += '<button class="entry" data-open="' + esc(e.id) + '"><div class="d">' + esc(niceDate(e.date)) + (e.readings && e.readings.length ? " · read" : "") + '</div><div class="t">' + esc(titleOf(e)) + '</div><div class="x">' + esc(e.text) + "</div>" + (tags ? '<div class="chips">' + tags + "</div>" : "") + "</button>";
+    });
+    return html;
+  }
+
+  function viewEntry(e) {
+    if (!e) return '<p class="soft">That dream isn\'t here any more.</p><button class="btn" data-tab="journal">Back to the journal</button>';
+    var a = DreamThemes.analyze(e.text);
+    var html =
+      '<button class="link" data-act="back">‹ Back</button>' +
+      '<div class="faint">' + esc(niceDate(e.date)) + (e.source === "voice" ? " · spoken" + (e.seconds ? ", " + clock(e.seconds) : "") : "") + "</div>" +
+      "<h1>" + esc(titleOf(e)) + "</h1>" +
+      (e.moods && e.moods.length ? '<div class="chips">' + e.moods.map(function (m) { return '<span class="chip">' + esc(m) + "</span>"; }).join("") + "</div>" : "") +
+      '<div class="card dreamtext">' + esc(e.text) + "</div>" +
+      '<div class="row"><button class="btn" data-act="edit">Edit</button>' +
+      (e.versions && e.versions.length ? '<button class="btn ghost" data-act="history">' + (view.history ? "Hide" : "Earlier versions") + " (" + e.versions.length + ")</button>" : "") +
+      "</div>";
+
+    if (view.history && e.versions && e.versions.length) {
+      html += "<h3>Earlier versions</h3>";
+      e.versions.slice().reverse().forEach(function (v) {
+        html += '<div class="card"><div class="faint">Saved ' + esc(when(v.at)) + '</div><div class="dreamtext small">' + esc(v.text) + "</div></div>";
+      });
+    }
+
+    // Free layer.
+    html += "<h2>Themes</h2>";
+    if (!a.themes.length && !a.categories.length) {
+      html += '<p class="soft small">No common themes found in the words. Add a little more detail and they\'ll show up here.</p>';
+    } else {
+      a.themes.forEach(function (t) {
+        html += '<div class="card"><b>' + esc(t.name) + '</b> <span class="faint">(“' + esc(t.word) + '”)</span><p class="soft small">' + esc(t.note) + "</p></div>";
+      });
+      if (a.categories.length) {
+        html += '<div class="card"><h3 style="margin-top:0">What\'s in it</h3>';
+        a.categories.forEach(function (c) {
+          html += '<div class="small"><span class="soft">' + esc(c.name) + ":</span> " + c.groups.map(function (g) { return esc(g.name); }).join(", ") + "</div>";
+        });
+        html += '<p class="faint" style="margin-bottom:0">Matched from your words, after the categories dream researchers Hall and Van de Castle use. Simple word matching, so it can miss things or get them wrong.</p></div>';
+      }
+    }
+
+    // Paid layer.
+    html += "<h2>Reading</h2>";
+    (e.readings || []).slice().reverse().forEach(function (r) {
+      var s = STYLES.filter(function (x) { return x.id === r.style; })[0];
+      html += '<div class="card"><div class="reading-head">' + esc(s ? s.name : r.style) + " · " + esc(when(r.at)) + '</div><div class="reading">' + esc(r.text) + "</div></div>";
+    });
+    if (flash && flash.entryId === e.id) html += '<div class="' + (flash.kind === "error" ? "error" : "notice") + '" role="alert">' + esc(flash.text) + "</div>";
+    html +=
+      '<div class="card"><p class="small" style="margin-top:0">Get an AI reading of this dream: the feelings, people and symbols, and what it might be about. It uses your AI blocks, apart from Wild Dream Mode, which is free 5 times a month.</p>' +
+      '<div class="row"><button class="btn primary" data-act="read"' + (busy.read ? " disabled" : "") + ">" + (busy.read ? "Reading…" : "Read this dream") + "</button>" +
+      '<span class="faint">' + esc(styleName(data.settings.style)) + "</span></div>" +
+      remainingLine() +
+      "</div>";
+
+    html += '<div style="margin-top:28px"><button class="btn danger" data-act="delete">Delete this dream</button></div>';
+    return html;
+  }
+
+  function styleName(id) {
+    var s = STYLES.filter(function (x) { return x.id === id; })[0];
+    return s ? s.name : "Plain";
+  }
+  function freeWildText() {
+    var f = data.settings.freeWild;
+    if (!f || typeof f.left !== "number") return "Wild Dream Mode: 5 free readings a month";
+    return f.left + " of " + f.perMonth + " free Wild readings left this month";
+  }
+  function remainingLine() {
+    var r = data.settings.remaining;
+    var b = data.settings.balance;
+    var bits = [freeWildText()];
+    if (r) bits.push(r.week + " readings left this week, " + r.month + " this month");
+    if (typeof b === "number") bits.push(blocksText(b));
+    return bits.length ? '<p class="faint" style="margin-bottom:0">' + esc(bits.join(" · ")) + "</p>" : "";
+  }
+  function blocksText(credits) {
+    // A reading uses roughly 2,000 to 3,000 credits; show the balance plainly rather than guess readings from it.
+    return "AI balance " + Number(credits).toLocaleString() + " credits";
+  }
+
+  function viewSheet() {
+    if (sheet.kind === "style") {
+      var cur = sheet.style || data.settings.style;
+      return (
+        '<div class="sheet-back" data-act="close-sheet"><div class="sheet" role="dialog" aria-label="Choose a reading style" data-stop="1">' +
+        '<h2 style="margin-top:0">How should it read?</h2>' +
+        STYLES.map(function (s) {
+          return '<button class="style-opt' + (cur === s.id ? " on" : "") + '" data-style="' + s.id + '" aria-pressed="' + (cur === s.id) + '"><b>' + esc(s.name) + "</b><span>" + esc(s.about) + "</span></button>";
+        }).join("") +
+        (data.settings.sendOk ? "" : '<p class="faint">The text of this dream goes to the Victis AI server and on to Anthropic\'s Claude to write the reading. Victis doesn\'t keep it. Nothing else from your journal is sent.</p>') +
+        '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="send">Read it</button><button class="btn ghost" data-act="close-sheet">Cancel</button></div>' +
+        "</div></div>"
+      );
+    }
+    return "";
+  }
+
+  function viewPatterns() {
+    var p = DreamThemes.patterns(data.entries);
+    var html = '<h1>Patterns</h1><p class="faint">Across every dream in your journal, matched on your phone. Free, no AI.</p>';
+    if (!p.dreams) return html + '<div class="card"><p class="soft">Patterns show up once you\'ve recorded a few dreams.</p></div>';
+    html += '<div class="card"><b>' + p.dreams + (p.dreams === 1 ? " dream" : " dreams") + "</b>";
+    if (p.feelings.negative || p.feelings.positive) {
+      html += '<p class="soft small">' + p.feelings.negative + " with fear, anger or sadness in the words, " + p.feelings.positive + " with happy or calm ones. In Hall and Van de Castle's research, unpleasant feelings show up in dreams more often than pleasant ones, so a lean that way is normal.</p>";
+    }
+    html += "</div>";
+    if (p.themes.length) {
+      html += "<h2>Common themes</h2>";
+      var top = p.themes[0].count;
+      p.themes.forEach(function (t) {
+        html += '<div class="spread small"><span>' + esc(t.name) + '</span><span class="faint">' + t.count + "</span></div>" + '<div class="bar"><div style="width:' + Math.round((t.count / top) * 100) + '%"></div></div>';
+      });
+    }
+    if (p.groups.length) {
+      html += "<h2>Who and what shows up</h2>";
+      p.groups.slice(0, 12).forEach(function (g) {
+        html += '<div class="spread small"><span>' + esc(g.name) + ' <span class="faint">· ' + esc(g.category) + '</span></span><span class="faint">' + g.count + "</span></div>";
+      });
+      html += '<p class="faint">Simple word matching, so treat these as a rough guide.</p>';
+    }
+    return html;
+  }
+
+  function viewSettings() {
+    var s = data.settings;
+    var html = "<h1>Settings</h1>";
+    html += '<h2>AI readings</h2><div class="card">' +
+      '<p class="small" style="margin-top:0">The free part of the app (recording, the journal, themes and patterns) never needs the internet. AI readings are the paid part: each one uses AI blocks, apart from Wild Dream Mode, which is free 5 times a month.</p>' +
+      (typeof s.balance === "number" ? "<p><b>" + esc(blocksText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
+      '<p class="faint">' + esc(freeWildText()) + ". Past those, Wild readings use AI blocks too.</p>" +
+      (s.remaining ? '<p class="faint">' + s.remaining.week + " readings left this week, " + s.remaining.month + " this month. There's a weekly and a monthly limit so readings stay affordable.</p>" : "") +
+      '<label for="f-code">Add a block code</label>' +
+      '<div class="row"><input type="text" id="f-code" data-field="code" autocomplete="off" autocapitalize="characters" placeholder="VB-XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px" />' +
+      '<button class="btn primary" data-act="redeem"' + (busy.redeem ? " disabled" : "") + ">" + (busy.redeem ? "Adding…" : "Add") + "</button></div>" +
+      (s.aiKey ? '<div class="row" style="margin-top:8px"><button class="btn ghost" data-act="refresh-balance">Check balance</button></div>' : "") +
+      (flash && flash.place === "settings" ? '<div class="' + (flash.kind === "error" ? "error" : "notice") + '" role="alert">' + esc(flash.text) + "</div>" : "") +
+      "</div>";
+
+    html += '<h2>Reading style</h2><p class="faint">Used for every reading. You can also change it each time.</p>';
+    STYLES.forEach(function (st) {
+      html += '<button class="style-opt' + (s.style === st.id ? " on" : "") + '" data-setstyle="' + st.id + '" aria-pressed="' + (s.style === st.id) + '"><b>' + esc(st.name) + "</b><span>" + esc(st.about) + "</span></button>";
+    });
+
+    html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your dreams live only on this phone. Save a backup file now and then, and keep it somewhere safe.</p>' +
+      '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
+      '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
+
+    html += '<h2>About</h2><div class="card small">' +
+      "<p style=\"margin-top:0\">Dream Journal is a free Victis app. No account, no ads, no tracking.</p>" +
+      "<p>Speaking a dream is turned into text by Whisper running on this phone, offline. The free themes are matched on the phone too.</p>" +
+      "<p>An AI reading sends only that one dream's text, and only when you ask for it. Readings are interpretation, not science.</p>" +
+      "</div>";
+
+    if (s.aiKey) {
+      html += '<div style="margin-top:18px"><button class="btn danger" data-act="forget-key">Remove my AI key from this phone and the server</button></div>';
+    }
+    html += '<div style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete every dream</button></div>';
+    return html;
+  }
+
+  // ---- Brain (paid readings) -----------------------------------------------------------------------------
+  function brain(method, path, body) {
+    var headers = {};
+    if (data.settings.aiKey) headers.Authorization = "Key " + data.settings.aiKey;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return fetch(BRAIN + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
+      .then(function (res) {
+        return res.text().then(function (t) {
+          var j = null;
+          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+          return { status: res.status, body: j || {} };
+        });
+      }, function () {
+        return { status: 0, body: { error: "Couldn't reach the AI server. Check your connection." } };
+      });
+  }
+  function ensureKey() {
+    if (data.settings.aiKey) return Promise.resolve(true);
+    return brain("POST", "/key").then(function (r) {
+      if (r.status === 201 && r.body.key) {
+        data.settings.aiKey = r.body.key;
+        data.settings.balance = r.body.balance || 0;
+        save();
+        return true;
+      }
+      throw new Error(r.body.error || "Couldn't set up AI readings.");
+    });
+  }
+  function redeem(code) {
+    code = String(code || "").trim();
+    if (!code) { flash = { place: "settings", kind: "error", text: "Type the block code first." }; render(); return; }
+    busy.redeem = true;
+    render();
+    ensureKey().then(function () {
+      return brain("POST", "/wallet/redeem", { code: code });
+    }).then(function (r) {
+      busy.redeem = false;
+      if (r.status === 200) {
+        data.settings.balance = r.body.balance;
+        save();
+        flash = { place: "settings", kind: "ok", text: "Added. " + blocksText(r.body.balance) + "." };
+      } else {
+        flash = { place: "settings", kind: "error", text: r.body.error || "That code didn't work." };
+      }
+      render();
+    }, function (err) {
+      busy.redeem = false;
+      flash = { place: "settings", kind: "error", text: err.message };
+      render();
+    });
+  }
+  function refreshBalance() {
+    if (!data.settings.aiKey) return;
+    brain("GET", "/wallet").then(function (r) {
+      if (r.status === 200) {
+        data.settings.balance = r.body.balance;
+        if (r.body.freeWild) data.settings.freeWild = r.body.freeWild;
+        save();
+        flash = { place: "settings", kind: "ok", text: blocksText(r.body.balance) + "." };
+      } else {
+        flash = { place: "settings", kind: "error", text: r.body.error || "Couldn't check the balance." };
+      }
+      render();
+    });
+  }
+  function readDream(e, style) {
+    busy.read = true;
+    flash = null;
+    render();
+    var themes = DreamThemes.analyze(e.text).themes.map(function (t) { return t.name; });
+    var fail = function (text) {
+      busy.read = false;
+      flash = { entryId: e.id, kind: "error", text: text };
+      render();
+    };
+    // Wild Dream Mode is free a few times a month, so it can run before any block is added: the app makes its
+    // anonymous AI key the first time. Every other style needs a block first.
+    if (!data.settings.aiKey && style !== "wild") {
+      fail("Add a block code in Settings first. AI readings use AI blocks, apart from Wild Dream Mode, which is free 5 times a month.");
+      return;
+    }
+    ensureKey().then(function () {
+      return brain("POST", "/ai/dream.analyze", { input: { dream: e.text.slice(0, 6000), style: style, themes: themes } });
+    }).then(function (r) {
+      busy.read = false;
+      if (typeof r.body.balance === "number") data.settings.balance = r.body.balance;
+      if (r.body.freeWild) data.settings.freeWild = r.body.freeWild;
+      if (r.body.remaining) data.settings.remaining = r.body.remaining;
+      if (r.status === 200 && r.body.ok) {
+        e.readings = e.readings || [];
+        e.readings.push({ style: style, text: r.body.reply, at: Date.now() });
+        save();
+        render();
+        if (r.body.free) toast("Free Wild reading. " + freeWildText() + ".");
+        return;
+      }
+      save();
+      if (r.status === 200) { fail(r.body.reply || "The reading didn't come back. You weren't charged."); return; }
+      if (r.status === 402) { fail(r.body.freeWild && r.body.error ? r.body.error : "You're out of AI credits. Add a block code in Settings."); return; }
+      if (r.status === 429 && r.body.capped) {
+        var next = r.body.nextAt ? " The next one frees up " + when(r.body.nextAt) + "." : "";
+        fail("You've used your readings for now." + next + " You weren't charged.");
+        return;
+      }
+      fail(r.body.error || "The reading didn't work. You weren't charged.");
+    }, function (err) {
+      fail(err.message);
+    });
+  }
+
+  // ---- Saving entries ------------------------------------------------------------------------------------
+  function saveDraft() {
+    var d = draft;
+    var text = String(d.text || "").trim();
+    if (!text) { toast("Write or speak the dream first."); return; }
+    var date = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : today();
+    if (d.id) {
+      var e = find(d.id);
+      if (e) {
+        if (e.text !== text || (e.title || "") !== d.title) {
+          e.versions = e.versions || [];
+          e.versions.push({ text: e.text, title: e.title || "", at: e.updated || e.created });
+        }
+        e.text = text;
+        e.title = d.title.trim();
+        e.date = date;
+        e.moods = d.moods.slice();
+        e.updated = Date.now();
+      }
+      save();
+      draft = null;
+      view = stack.pop() || { name: "entry", id: d.id };
+      render();
+      toast("Saved");
+      return;
+    }
+    var entry = {
+      id: uid(), created: Date.now(), updated: Date.now(), date: date, title: d.title.trim(), text: text,
+      moods: d.moods.slice(), source: d.source, seconds: d.seconds || 0, versions: [], readings: [],
+    };
+    data.entries.push(entry);
+    if (!save()) return;
+    draft = null;
+    stack = [];
+    view = { name: "entry", id: entry.id };
+    render();
+    window.scrollTo(0, 0);
+    toast("Saved to your journal");
+  }
+
+  function exportBackup() {
+    var blob = new Blob([JSON.stringify({ app: "dream-journal", version: 1, exported: new Date().toISOString(), entries: data.entries }, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "dream-journal-" + today() + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function importBackup(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var j = JSON.parse(reader.result);
+        if (!j || j.app !== "dream-journal" || !Array.isArray(j.entries)) throw new Error("not ours");
+        var have = {};
+        data.entries.forEach(function (e) { have[e.id] = true; });
+        var added = 0;
+        j.entries.forEach(function (e) {
+          if (!e || typeof e.text !== "string" || !e.id || have[e.id]) return;
+          data.entries.push({
+            id: String(e.id), created: +e.created || Date.now(), updated: +e.updated || Date.now(),
+            date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : today(), title: String(e.title || ""), text: e.text,
+            moods: Array.isArray(e.moods) ? e.moods.map(String) : [], source: e.source === "voice" ? "voice" : "typed",
+            seconds: +e.seconds || 0, versions: Array.isArray(e.versions) ? e.versions : [], readings: Array.isArray(e.readings) ? e.readings : [],
+          });
+          added++;
+        });
+        save();
+        render();
+        toast(added ? "Restored " + added + (added === 1 ? " dream" : " dreams") : "Nothing new in that backup");
+      } catch (err) {
+        toast("That file isn't a Dream Journal backup.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---- Events --------------------------------------------------------------------------------------------
+  document.addEventListener("click", function (ev) {
+    var el = ev.target.closest("[data-tab],[data-act],[data-open],[data-mood],[data-style],[data-setstyle]");
+    if (!el) return;
+    if (el.hasAttribute("data-stop") && !ev.target.closest("[data-act],[data-style]")) return;
+    if (el.dataset.tab) { tab(el.dataset.tab); return; }
+    if (el.dataset.open) { go("entry", { id: el.dataset.open }); return; }
+    if (el.dataset.mood) {
+      var m = el.dataset.mood;
+      var i = draft.moods.indexOf(m);
+      if (i >= 0) draft.moods.splice(i, 1); else draft.moods.push(m);
+      el.classList.toggle("on", i < 0);
+      el.setAttribute("aria-pressed", String(i < 0));
+      return;
+    }
+    if (el.dataset.style) { sheet.style = el.dataset.style; render(); return; }
+    if (el.dataset.setstyle) { data.settings.style = el.dataset.setstyle; save(); render(); return; }
+    var act = el.dataset.act;
+    var e = view.id ? find(view.id) : null;
+    switch (act) {
+      case "start": startRecording(); break;
+      case "stop": stopRecording(); break;
+      case "cancel": cancelRecording(); break;
+      case "type": openDraft("", "typed"); break;
+      case "save-draft": saveDraft(); break;
+      case "discard-draft":
+        if (view.name === "draft" && draft && draft.text.trim() && !confirm("Discard this dream?")) return;
+        draft = null;
+        back();
+        break;
+      case "back": back(); break;
+      case "edit":
+        if (!e) return;
+        draft = { id: e.id, date: e.date, title: e.title || "", text: e.text, moods: (e.moods || []).slice(), source: e.source };
+        go("edit", { id: e.id });
+        break;
+      case "history": view.history = !view.history; render(); break;
+      case "delete":
+        if (!e || !confirm("Delete this dream? This can't be undone.")) return;
+        data.entries = data.entries.filter(function (x) { return x.id !== e.id; });
+        save();
+        tab("journal");
+        toast("Deleted");
+        break;
+      case "read":
+        if (!e) return;
+        sheet = { kind: "style", entryId: e.id, style: data.settings.style };
+        render();
+        break;
+      case "close-sheet":
+        if (ev.target !== el && el.classList.contains("sheet-back")) return;
+        sheet = null;
+        render();
+        break;
+      case "send":
+        var target = find(sheet.entryId);
+        var style = sheet.style || data.settings.style;
+        data.settings.sendOk = true;
+        save();
+        sheet = null;
+        if (target) readDream(target, style);
+        break;
+      case "redeem": redeem((document.getElementById("f-code") || {}).value); break;
+      case "refresh-balance": refreshBalance(); break;
+      case "export": exportBackup(); break;
+      case "import": document.getElementById("f-import").click(); break;
+      case "forget-key":
+        if (!confirm("Remove your AI key? Any AI balance left on it is lost. Your dreams stay.")) return;
+        brain("DELETE", "/key").then(function () {
+          data.settings.aiKey = null;
+          data.settings.balance = null;
+          data.settings.remaining = null;
+          data.settings.freeWild = null;
+          save();
+          render();
+          toast("AI key removed");
+        });
+        break;
+      case "wipe":
+        if (!confirm("Delete every dream on this phone? Save a backup first if you might want them.")) return;
+        if (!confirm("Really delete all " + data.entries.length + " dreams? This can't be undone.")) return;
+        data.entries = [];
+        save();
+        render();
+        toast("All dreams deleted");
+        break;
+    }
+  });
+
+  document.addEventListener("input", function (ev) {
+    var f = ev.target.dataset && ev.target.dataset.field;
+    if (!f) return;
+    if (f === "search") {
+      search = ev.target.value;
+      var pos = ev.target.selectionStart;
+      render();
+      var s = document.getElementById("f-search");
+      if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (e) {} }
+      return;
+    }
+    if (draft && (f === "text" || f === "title" || f === "date")) draft[f] = ev.target.value;
+  });
+
+  document.addEventListener("change", function (ev) {
+    if (ev.target.id === "f-import" && ev.target.files && ev.target.files[0]) {
+      importBackup(ev.target.files[0]);
+      ev.target.value = "";
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
