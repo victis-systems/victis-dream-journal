@@ -12,4 +12,7 @@ Dream Journal spots common dream themes (being chased, falling, flying, school a
 <b>AI readings (optional, paid)</b>
 For a deeper look, an AI reading pulls out the feelings, people and symbols in one dream and what it might be about. Choose how it reads: Plain, Gentle, Symbols or Questions, paid with AI blocks. When the free reading can't find anything in a dream, you can send it to Wild Dreams instead: a playful read, then a real analysis, free 5 times a month. The reader only reads dreams and experiences you describe. Readings are interpretation, not science.
 
+<b>What makes it different</b>
+Based on a search of F-Droid's public library on 12/4/2026, we found no other dream journal that lets you speak a dream the moment you wake and turns it into text on your phone, with the speech model built into the app so it never has to download one, and then finds the dream's themes and the patterns across your journal for free, on the phone. Your voice never leaves your phone, the journal works with no connection, and the app collects no data, has no account and no tracking, uses no Google services, and runs no background service, so it doesn't drain your battery when it's closed. The only time it goes online is when you ask for an optional paid AI reading, and then it sends only that one dream's text.
+
 No account. No ads. No tracking. Your dreams stay on your phone.
