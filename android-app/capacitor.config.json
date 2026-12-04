@@ -1,6 +1,6 @@
 {
-  "appId": "systems.victis.dreamjournal",
-  "appName": "Dream Journal",
+  "appId": "systems.victis.sleep",
+  "appName": "Victis Sleep",
   "webDir": "www",
   "backgroundColor": "#0b0a1a",
   "server": {

@@ -1,4 +1,4 @@
-// Draws Dream Journal's icon (a crescent moon and three stars on deep indigo) as PNGs, with no image libraries.
+// Draws Victis Sleep's icon (a crescent moon and three stars on deep indigo) as PNGs, with no image libraries.
 //   node scripts/make-icons.mjs
 // Writes icon-192.png, icon-512.png, icon-maskable-512.png, the F-Droid icon and the Android launcher PNGs.
 import { writeFileSync, mkdirSync } from "node:fs";

@@ -1,15 +1,18 @@
-Dreams fade within minutes of waking. Dream Journal lets you catch them: open the app, tap the moon, and say everything you remember.
+Victis Sleep walks you through the night: wind down, sleep, wake, and catch your dream before it fades. Everything runs on your phone, with no internet and no account.
 
-<b>Offline speech to text</b>
-Your words are turned into text by Whisper, running on your phone. No internet, and the audio never leaves the phone.
+<b>Wind down</b>
+Mix up to five of 13 sleep sounds (rain, heavy rain, distant thunder, ocean surf, a stream, wind, night crickets, a campfire, fan hum, a heartbeat, and white, pink and brown noise), each with its own volume, and save the mixes you like. The sounds are made on the phone in code, so there are no files to download. Set a sleep timer (15, 30, 45, 60 or 90 minutes, or all night): the sound fades out over two minutes and stops. Breathe along with the 4-7-8 or box pacer, and write down what's on your mind so you can let it go.
 
-<b>A dated journal</b>
-Every dream is saved with its date, how it felt, and its history of edits. Search them, read back through the months, and save a backup file whenever you like.
+<b>Sleep</b>
+The sounds keep playing with the screen off. A bedtime reminder can nudge you to start winding down.
 
-<b>Free themes and patterns</b>
-Dream Journal spots common dream themes (being chased, falling, flying, school and exams, teeth, water, houses and more) and the kinds of people, feelings and places in each dream, after the categories dream researchers Hall and Van de Castle use. Patterns shows what keeps coming back across your journal. All of it is worked out on your phone, for free.
+<b>Wake</b>
+A real alarm wakes you, starting quiet and getting louder, with snooze. Then tap the moon and say your dream: Whisper writes it down on your phone, offline, and the audio never leaves it. Two taps log the night (how well you slept, how often you woke), with bedtime and wake time filled in. The dream and the night are saved together.
 
-<b>AI readings (optional, paid)</b>
-For a deeper look, an AI reading pulls out the feelings, people and symbols in one dream and what it might be about. Choose how it reads: Plain, Gentle, Symbols or Questions, paid with AI blocks. When the free reading can't find anything in a dream, you can send it to Wild Dreams instead: a playful read, then a real analysis, free 5 times a month. The reader only reads dreams and experiences you describe. Readings are interpretation, not science.
+<b>Free patterns</b>
+See your average sleep, how steady your bedtime is, this week's sleep debt against your goal, and which dream themes come up after short nights. Dream themes (being chased, falling, flying, teeth, water and more) are matched after the categories dream researchers Hall and Van de Castle use. All of it is worked out on your phone, for free. One backup file holds your dreams, sleep log and mixes.
 
-No account. No ads. No tracking. Your dreams stay on your phone.
+<b>AI dream readings (optional, paid)</b>
+For a deeper look, an AI reading pulls out the feelings, people and symbols in one dream and what it might be about: Plain, Gentle, Symbols or Questions, paid with AI blocks. When the free reading can't find anything in a dream, you can send it to Wild Dreams instead: a playful read, then a real analysis, free 5 times a month. AI is used only for dream readings. Readings are interpretation, not science.
+
+No account. No ads. No tracking. Your dreams and nights stay on your phone.

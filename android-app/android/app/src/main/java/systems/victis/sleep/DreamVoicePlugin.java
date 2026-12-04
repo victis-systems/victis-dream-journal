@@ -1,4 +1,4 @@
-package systems.victis.dreamjournal;
+package systems.victis.sleep;
 
 import android.Manifest;
 import android.content.pm.ApplicationInfo;
@@ -93,7 +93,7 @@ public class DreamVoicePlugin extends Plugin {
         if (getPermissionState("microphone") == PermissionState.GRANTED) {
             begin(call);
         } else {
-            call.reject("Dream Journal needs the microphone to hear your dream. You can allow it in Android's settings for the app, or type the dream instead.");
+            call.reject("Victis Sleep needs the microphone to hear your dream. You can allow it in Android's settings for the app, or type the dream instead.");
         }
     }
 
@@ -108,7 +108,7 @@ public class DreamVoicePlugin extends Plugin {
                 recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE));
             } catch (SecurityException e) {
-                call.reject("The microphone isn't allowed for Dream Journal.");
+                call.reject("The microphone isn't allowed for Victis Sleep.");
                 return;
             }
             if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {

@@ -1,5 +1,7 @@
-package systems.victis.dreamjournal;
+package systems.victis.sleep;
 
+import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -12,7 +14,9 @@ public class MainActivity extends BridgeActivity {
         // Plugins must be registered before the bridge starts in super.onCreate.
         registerPlugin(SaveFilePlugin.class);
         registerPlugin(DreamVoicePlugin.class);
+        registerPlugin(SleepPlugin.class);
         super.onCreate(savedInstanceState);
+        showForWake(getIntent());
 
         // Back button: give the page a chance to handle it first (it can listen for
         // the "victisandroidback" event and call preventDefault, for example to close
@@ -42,5 +46,21 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        showForWake(intent);
+    }
+
+    // Opened by the wake alarm: show over the lock screen and turn the screen on, so stopping the alarm and
+    // telling the dream don't need unlocking first. Only for the alarm, never otherwise.
+    private void showForWake(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(SleepAlarms.EXTRA_WAKE, false)) return;
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        }
     }
 }

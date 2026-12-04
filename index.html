@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Dream Journal</title>
-  <meta name="description" content="Speak your dream when you wake. It's written down on your phone and kept as a dated journal. Free, no account." />
+  <title>Victis Sleep</title>
+  <meta name="description" content="Wind down with sleep sounds made on your phone, wake to a gentle alarm, speak your dream, and log your night. Free, offline, no account." />
   <meta name="theme-color" content="#0b0a1a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="/manifest.json" />
@@ -55,7 +55,7 @@
     .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #2a2656; color: var(--soft); border: 1px solid transparent; }
     button.chip { min-height: 40px; padding: 6px 14px; font-size: 14px; }
     button.chip.on { background: var(--accent2); color: #fff; }
-    textarea, input[type=text], input[type=date], input[type=search] {
+    textarea, input[type=text], input[type=date], input[type=search], input[type=time] {
       width: 100%; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-height: 48px;
     }
     textarea { min-height: 220px; resize: vertical; line-height: 1.55; }
@@ -106,15 +106,37 @@
     .style-opt b { display: block; }
     .style-opt span { color: var(--soft); font-size: 14px; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+    /* Night */
+    .btn.big { width: 100%; min-height: 56px; font-size: 18px; }
+    .sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 8px 0; }
+    .snd { min-height: 52px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: left; padding: 10px 12px; font-size: 15px; }
+    .snd.on { background: var(--accent2); border-color: transparent; color: #fff; font-weight: 600; }
+    .snd:disabled { opacity: 0.4; cursor: default; }
+    .layer { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+    .layer span { min-width: 112px; font-size: 14px; color: var(--soft); }
+    input[type=range] { flex: 1; accent-color: var(--accent); min-height: 44px; }
+    .x { min-width: 44px; min-height: 44px; border-radius: 50%; border: 1px solid var(--line); background: transparent; font-size: 20px; }
+    .switch { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 16px; min-height: 48px; margin: 6px 0; }
+    .switch input { width: 24px; height: 24px; accent-color: var(--accent2); }
+    .pacer-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; }
+    .pacer { width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #c9bcff, #6c58e8 70%); box-shadow: 0 0 40px rgba(125,107,255,0.45); }
+    .pacer-label { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .night-on { border-color: var(--accent2); }
+    .quality button.chip { min-width: 44px; justify-content: center; }
+    .night-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
   </style>
 </head>
 <body>
-<div id="app"><div class="record"><h1>Dream Journal</h1><p class="soft">Loading…</p></div></div>
+<div id="app"><div class="record"><h1>Victis Sleep</h1><p class="soft">Loading…</p></div></div>
 <nav id="nav" aria-label="Main"></nav>
 <script src="themes.js"></script>
+<script src="sounds.js"></script>
+<script src="sleep.js"></script>
 <script>
 /*
- * Dream Journal. Everything lives on the phone: dreams are kept in this app's own storage and never sent
+ * Victis Sleep (formerly Dream Journal): wind down with sleep sounds made on the phone, sleep with them playing,
+ * wake to a gentle alarm, speak the dream and log the night. Free and offline. Everything lives on the phone: dreams are kept in this app's own storage and never sent
  * anywhere, apart from the one paid AI reading the person asks for, which sends only that dream's text to
  * the Victis brain (https://systems-api.victis.systems), paid with AI blocks. Wild Dreams is offered only for a dream
  * the free reading found nothing in, and is free 5 times a month.
@@ -144,7 +166,14 @@
   // ---- Storage -------------------------------------------------------------------------------------------
   var data = load();
   function blank() {
-    return { entries: [], settings: { style: "plain", aiKey: null, balance: null, freeWild: null, sendOk: false } };
+    return {
+      entries: [], nights: [], mixes: [], night: null, wake: null, worries: "",
+      settings: {
+        style: "plain", aiKey: null, balance: null, freeWild: null, sendOk: false,
+        goal: 8, snooze: 9, timerMin: 60, volume: 0.8, breath: "478", mode: "sleep",
+        reminderOn: false, reminderTime: "22:00", wakeOn: false, wakeTime: "07:00",
+      },
+    };
   }
   function load() {
     try {
@@ -154,6 +183,11 @@
       var b = blank();
       if (!d || !Array.isArray(d.entries)) return b;
       d.settings = Object.assign(b.settings, d.settings || {});
+      d.nights = Array.isArray(d.nights) ? d.nights : [];
+      d.mixes = Array.isArray(d.mixes) ? d.mixes : [];
+      d.night = d.night && d.night.startedAt ? d.night : null;
+      d.wake = d.wake && d.wake.nightId ? d.wake : null;
+      d.worries = typeof d.worries === "string" ? d.worries : "";
       if (d.settings.style === "wild") d.settings.style = "plain";
       delete d.settings.remaining;
       return d;
@@ -309,12 +343,14 @@
   }
 
   // ---- Views ---------------------------------------------------------------------------------------------
-  // view: record | draft | journal | entry | edit | patterns | settings
-  var view = { name: "record" };
+  // view: night | wake | record | draft | journal | entry | edit | patterns | settings
+  // Opens where you most likely are: finishing a morning, in the middle of a night, the dream in the morning, or
+  // winding down otherwise.
+  var view = { name: data.wake && data.wake.step !== "done" ? "wake" : data.night ? "night" : new Date().getHours() >= 4 && new Date().getHours() < 12 ? "record" : "night" };
   var draft = null;
   var stack = [];
   var search = "";
-  var sheet = null; // { kind: "style", entryId } or { kind: "send", entryId, style }
+  var sheet = null; // { kind: "style", entryId, style } or { kind: "night", quality, wakings }
   var busy = {};
   var flash = null;
 
@@ -340,7 +376,8 @@
       render();
       return true;
     }
-    if (view.name !== "record") { tab("record"); return true; }
+    if (ui.breath) { stopBreath(); render(); return true; }
+    if (view.name !== "night" && view.name !== "wake" && view.name !== "record") { tab("night"); return true; }
     return false;
   }
   window.dreamJournalBack = back;
@@ -360,20 +397,24 @@
       case "edit": html = viewDraft(); break;
       case "patterns": html = viewPatterns(); break;
       case "settings": html = viewSettings(); break;
+      case "night": html = viewNight(); break;
+      case "wake": html = viewWake(); break;
       default: html = viewRecord();
     }
     app.innerHTML = html + (sheet ? viewSheet() : "");
+    if (ui.breath) { ui.breath.step = -1; tickBreath(); }
     renderNav();
   }
 
   function renderNav() {
     var tabs = [
-      ["record", "☾", "Record"],
+      ["night", "☾", "Night"],
+      ["record", "✧", "Dream"],
       ["journal", "▤", "Journal"],
       ["patterns", "✦", "Patterns"],
       ["settings", "⚙", "Settings"],
     ];
-    var current = view.name === "entry" || view.name === "edit" ? "journal" : view.name === "draft" ? "record" : view.name;
+    var current = view.name === "entry" || view.name === "edit" ? "journal" : view.name === "draft" ? "record" : view.name === "wake" ? "night" : view.name;
     document.getElementById("nav").innerHTML =
       '<div class="in">' +
       tabs.map(function (t) {
@@ -384,16 +425,7 @@
 
   function viewRecord() {
     var hasVoice = !!voice();
-    var moon;
-    if (rec.state === "recording") {
-      moon = '<button id="moon" class="moon rec" data-act="stop" aria-label="Done, write my dream down"><span class="timer" id="rec-time">' + clock(rec.seconds) + '</span><span class="sub">Tap when you\'re done</span></button>';
-    } else if (rec.state === "transcribing") {
-      moon = '<div id="moon" class="moon busy" role="status"><span class="big">Writing it down…</span><span class="sub" id="rec-progress"></span></div>';
-    } else if (hasVoice) {
-      moon = '<button id="moon" class="moon" data-act="start"><span class="big">Tell your dream</span><span class="sub">Tap and speak</span></button>';
-    } else {
-      moon = '<button id="moon" class="moon" data-act="type"><span class="big">Write your dream</span><span class="sub">Tap to start</span></button>';
-    }
+    var moon = moonHtml();
     var under = "";
     if (rec.state === "recording") {
       under = '<p class="soft">Say everything you remember, in any order. Feelings count too.</p><button class="btn ghost" data-act="cancel">Cancel</button>';
@@ -409,7 +441,7 @@
     var lastHtml = last
       ? '<div class="last"><h3>Last dream</h3><button class="entry" data-open="' + esc(last.id) + '"><div class="d">' + esc(niceDate(last.date)) + '</div><div class="t">' + esc(titleOf(last)) + '</div><div class="x">' + esc(last.text) + "</div></button></div>"
       : "";
-    return '<div class="record"><h1>Dream Journal</h1>' + moon + '<div class="under">' + err + under + "</div>" + lastHtml + "</div>";
+    return '<div class="record"><h1>Your dream</h1>' + moon + '<div class="under">' + err + under + "</div>" + lastHtml + "</div>";
   }
 
   function viewDraft() {
@@ -543,6 +575,7 @@
   }
 
   function viewSheet() {
+    if (sheet.kind === "night") return logNightSheet();
     if (sheet.kind === "style") {
       var cur = sheet.style || data.settings.style;
       return (
@@ -561,8 +594,10 @@
 
   function viewPatterns() {
     var p = DreamThemes.patterns(data.entries);
-    var html = '<h1>Patterns</h1><p class="faint">Across every dream in your journal, matched on your phone. Free, no AI.</p>';
-    if (!p.dreams) return html + '<div class="card"><p class="soft">Patterns show up once you\'ve recorded a few dreams.</p></div>';
+    var html = '<h1>Patterns</h1><p class="faint">Worked out on your phone from your sleep log and your dreams. Free, no AI.</p>';
+    html += sleepPatternsHtml();
+    html += "<h2>Dreams</h2>";
+    if (!p.dreams) return html + '<div class="card"><p class="soft">Dream patterns show up once you\'ve recorded a few dreams.</p></div>';
     html += '<div class="card"><b>' + p.dreams + (p.dreams === 1 ? " dream" : " dreams") + "</b>";
     if (p.feelings.negative || p.feelings.positive) {
       html += '<p class="soft small">' + p.feelings.negative + " with fear, anger or sadness in the words, " + p.feelings.positive + " with happy or calm ones. In Hall and Van de Castle's research, unpleasant feelings show up in dreams more often than pleasant ones, so a lean that way is normal.</p>";
@@ -599,17 +634,34 @@
       (flash && flash.place === "settings" ? '<div class="' + (flash.kind === "error" ? "error" : "notice") + '" role="alert">' + esc(flash.text) + "</div>" : "") +
       "</div>";
 
+    var st = ui.status;
+    html += '<h2>Sleep</h2><div class="card">' +
+      '<label style="margin-top:0">Sleep goal</label><div class="chips" role="group" aria-label="Sleep goal">' + L.GOALS.map(function (g) {
+        var on = s.goal === g;
+        return '<button class="chip' + (on ? " on" : "") + '" data-goal="' + g + '" aria-pressed="' + on + '">' + g + " h</button>";
+      }).join("") + "</div>" +
+      '<label>Snooze</label><div class="chips" role="group" aria-label="Snooze length">' + [5, 9, 10, 15].map(function (m) {
+        var on = s.snooze === m;
+        return '<button class="chip' + (on ? " on" : "") + '" data-snooze="' + m + '" aria-pressed="' + on + '">' + m + " min</button>";
+      }).join("") + "</div>" +
+      '<label class="switch"><input type="checkbox" data-field="reminderOn"' + (s.reminderOn ? " checked" : "") + " /> Bedtime reminder</label>" +
+      '<label for="f-remtime">Remind me at</label><input type="time" id="f-remtime" data-field="reminderTime" value="' + esc(s.reminderTime) + '" />' +
+      (st && !st.notifications ? '<p class="notice">Notifications are off for Victis Sleep, so the alarm and the reminder can\'t show. <button class="link" data-act="ask-notify">Turn them on</button></p>' : "") +
+      (st && !st.exactAlarms ? '<p class="notice">Android needs your OK for the alarm to ring on time. <button class="link" data-act="alarm-settings">Allow alarms</button></p>' : "") +
+      "</div>";
+
     html += '<h2>Reading style</h2><p class="faint">Used for every reading. You can also change it each time.</p>';
     STYLES.forEach(function (st) {
       html += '<button class="style-opt' + (s.style === st.id ? " on" : "") + '" data-setstyle="' + st.id + '" aria-pressed="' + (s.style === st.id) + '"><b>' + esc(st.name) + "</b><span>" + esc(st.about) + "</span></button>";
     });
 
-    html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your dreams live only on this phone. Save a backup file now and then, and keep it somewhere safe.</p>' +
+    html += '<h2>Backup</h2><div class="card"><p class="small" style="margin-top:0">Your dreams, sleep log and saved mixes live only on this phone. One backup file holds them all: save one now and then, and keep it somewhere safe. Old Dream Journal backups restore too.</p>' +
       '<div class="row"><button class="btn" data-act="export">Save a backup</button><button class="btn ghost" data-act="import">Restore from a backup</button></div>' +
       '<input type="file" id="f-import" accept="application/json,.json" style="display:none" /></div>';
 
     html += '<h2>About</h2><div class="card small">' +
-      "<p style=\"margin-top:0\">Dream Journal is a free Victis app. No account, no ads, no tracking.</p>" +
+      "<p style=\"margin-top:0\">Victis Sleep is a free Victis app. No account, no ads, no tracking.</p>" +
+      "<p>The sleep sounds are made on this phone in code, the alarm and timers run on the phone, and the sleep log and patterns never leave it. None of it needs the internet.</p>" +
       "<p>Speaking a dream is turned into text by Whisper running on this phone, offline. The free themes are matched on the phone too.</p>" +
       "<p>An AI reading sends only that one dream's text, and only when you ask for it. Readings are interpretation, not science.</p>" +
       "</div>";
@@ -618,8 +670,444 @@
       html += '<div style="margin-top:18px"><button class="btn danger" data-act="forget-key">Remove my AI key from this phone and the server</button></div>';
     }
     html += '<div style="margin-top:12px"><button class="btn danger" data-act="wipe">Delete every dream</button></div>';
+    html += '<div style="margin-top:12px"><button class="btn danger" data-act="wipe-sleep">Delete the sleep log and saved mixes</button></div>';
+    if (sleepNative() && !st) refreshStatus(false);
     return html;
   }
+
+  // ---- The night (Victis Sleep) --------------------------------------------------------------------------
+  // Wind down (sounds, sleep timer, breathing, worries, wake time), then sleep (sounds keep going with the screen
+  // off), then wake (the alarm, the dream, a two-tap sleep log). Sounds are made on the phone (sounds.js); the
+  // phone side (alarm, reminder, screen-off playback) is the VictisSleep plugin in the Android app.
+  var SOUNDS = window.SleepSounds ? SleepSounds.SOUNDS : [];
+  var L = window.SleepLog;
+  var mixer = window.SleepSounds ? new SleepSounds.SleepMixer() : null;
+  var ui = { ringing: false, status: null, breath: null, breathTimer: null, editMixes: false };
+  if (mixer) {
+    mixer.volume = data.settings.volume;
+    mixer.onEnd = function () {
+      var n = sleepNative();
+      if (n) n("stopNight").catch(function () {});
+      render();
+    };
+  }
+  function sleepNative() {
+    var cap = window.Capacitor;
+    if (!cap || typeof cap.isPluginAvailable !== "function" || !cap.isPluginAvailable("VictisSleep")) return null;
+    return function (method, args) { return cap.nativePromise("VictisSleep", method, args || {}); };
+  }
+  function soundName(id) {
+    var s = SOUNDS.filter(function (x) { return x.id === id; })[0];
+    return s ? s.name : id;
+  }
+  function hmOf(ms) { return L.hm(ms); }
+  function niceTime(ms) { return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+  /** The next time the clock shows "07:00" (today if it's still ahead, otherwise tomorrow). */
+  function nextAt(text) {
+    var p = String(text || "07:00").split(":"), d = new Date();
+    d.setHours(+p[0] || 0, +p[1] || 0, 0, 0);
+    if (d.getTime() <= Date.now() + 60000) d.setTime(d.getTime() + 86400000);
+    return d.getTime();
+  }
+  function currentMix() {
+    if (!mixer) return [];
+    return mixer.ids().map(function (id) { return { id: id, volume: mixer.layers[id].volume }; });
+  }
+  function timerLabel(min) { return min ? (min < 60 ? min + " min" : min % 60 ? Math.floor(min / 60) + " h " + (min % 60) + " min" : min / 60 + " h") : "All night"; }
+
+  function toggleSound(id) {
+    if (!mixer) { toast("Sounds need a browser that can play audio."); return; }
+    if (mixer.layers[id]) {
+      mixer.remove(id);
+      if (!mixer.playing()) { var n0 = sleepNative(); if (n0) n0("stopNight").catch(function () {}); }
+    } else {
+      var fresh = !mixer.playing();
+      if (!mixer.add(id)) { toast("Up to " + SleepSounds.MAX_LAYERS + " sounds at once. Turn one off first."); return; }
+      // The first sound starts the sleep timer (unless it's all night), and a night in progress picks it up.
+      if (fresh && data.settings.timerMin) mixer.setTimer(data.settings.timerMin * 60);
+      keepPlayingWithScreenOff();
+    }
+    render();
+  }
+  function keepPlayingWithScreenOff() {
+    var n = sleepNative();
+    if (!n || !mixer) return;
+    if (mixer.playing()) n("startNight", { endsAt: mixer.endsAt || 0 }).catch(function () {});
+  }
+  function applyTimer(min) {
+    data.settings.timerMin = min;
+    save();
+    if (mixer && mixer.playing()) {
+      if (min) mixer.setTimer(min * 60); else mixer.clearTimer();
+      keepPlayingWithScreenOff();
+    }
+    render();
+  }
+  function stopSounds() {
+    if (mixer) mixer.stopAll();
+    var n = sleepNative();
+    if (n) n("stopNight").catch(function () {});
+    render();
+  }
+  function loadMix(id) {
+    var m = data.mixes.filter(function (x) { return x.id === id; })[0];
+    if (!m || !mixer) return;
+    mixer.stopAll();
+    m.layers.forEach(function (l) { mixer.add(l.id, l.volume); });
+    if (data.settings.timerMin) mixer.setTimer(data.settings.timerMin * 60);
+    keepPlayingWithScreenOff();
+    render();
+    toast("Playing " + m.name);
+  }
+  function saveMix() {
+    var layers = currentMix();
+    if (!layers.length) { toast("Turn on a sound or two first."); return; }
+    var name = prompt("Name this mix", layers.map(function (l) { return soundName(l.id); }).join(" + ").slice(0, 40));
+    if (!name || !name.trim()) return;
+    data.mixes.push({ id: uid(), name: name.trim().slice(0, 40), layers: layers });
+    save();
+    render();
+    toast("Mix saved");
+  }
+
+  // Breathing pacer: the circle grows as you breathe in, holds, and shrinks as you breathe out.
+  function startBreath() {
+    stopBreath();
+    ui.breath = { pattern: data.settings.breath, start: Date.now(), step: -1 };
+    render();
+    ui.breathTimer = setInterval(tickBreath, 200);
+    tickBreath();
+  }
+  function stopBreath() {
+    if (ui.breathTimer) clearInterval(ui.breathTimer);
+    ui.breathTimer = null;
+    ui.breath = null;
+  }
+  function tickBreath() {
+    var b = ui.breath;
+    if (!b) return;
+    var at = L.breathAt(b.pattern, (Date.now() - b.start) / 1000);
+    var circle = document.getElementById("pacer"), label = document.getElementById("pacer-label");
+    if (!circle) { stopBreath(); return; }
+    label.textContent = at.label + " · " + at.secondsLeft;
+    document.getElementById("pacer-round").textContent = "Round " + at.round;
+    if (at.step !== b.step) {
+      b.step = at.step;
+      var steps = L.BREATHING[b.pattern].steps, s = steps[at.step];
+      circle.style.transition = "transform " + s[1] + "s ease-in-out";
+      if (/in/.test(s[0])) circle.style.transform = "scale(1)";
+      else if (/out/.test(s[0])) circle.style.transform = "scale(0.5)";
+    }
+  }
+
+  function startTheNight() {
+    var s = data.settings, n = sleepNative(), now = Date.now();
+    var alarmAt = s.wakeOn ? nextAt(s.wakeTime) : 0;
+    // A morning left unfinished (never rated): keep that night in the log as it is, then start fresh.
+    if (data.wake) {
+      var old = data.wake;
+      if (old.step !== "done" && old.startedAt && !data.nights.some(function (x) { return x.id === old.nightId; })) {
+        var kept = L.cleanNight({ id: old.nightId, date: L.ymd(old.wokeAt), bedtime: old.startedAt, wake: old.wokeAt, hours: L.hoursBetween(old.startedAt, old.wokeAt), worries: old.worries, mix: old.mix, dreamId: old.dreamId, created: Date.now() });
+        if (kept) data.nights.push(kept);
+      }
+      data.wake = null;
+    }
+    if (mixer && mixer.playing() && s.timerMin && !mixer.endsAt) mixer.setTimer(s.timerMin * 60);
+    data.night = { id: uid(), startedAt: now, mix: currentMix(), worries: data.worries || "", alarmAt: alarmAt };
+    save();
+    render();
+    if (!n) return;
+    n("askNotifications").catch(function () {}).then(function () {
+      keepPlayingWithScreenOff();
+      if (!alarmAt) return null;
+      return n("setAlarm", { at: alarmAt, snoozeMinutes: s.snooze }).then(function (r) {
+        if (r && r.set === false) toast("Allow alarms for Victis Sleep in Android settings so it can wake you.");
+      });
+    }).catch(function (err) { toast((err && err.message) || "Couldn't set the alarm."); });
+  }
+  function startMeditation() {
+    if (!mixer || !mixer.playing()) { toast("Pick a sound first."); return; }
+    mixer.setTimer((data.settings.timerMin || 15) * 60);
+    keepPlayingWithScreenOff();
+    if (!ui.breath) startBreath(); else render();
+  }
+  function cancelNight() {
+    var n = sleepNative();
+    if (!data.night) return;
+    if (data.night.alarmAt && n) n("cancelAlarm").catch(function () {});
+    data.night = null;
+    save();
+    stopSounds();
+  }
+  /** Morning: stop the sounds and the alarm, then the dream, then the two-tap log. */
+  function wakeUp() {
+    var n = sleepNative(), night = data.night;
+    if (mixer) mixer.stopAll();
+    if (n) {
+      n("stopNight").catch(function () {});
+      n("stopAlarm").catch(function () {});
+      if (night && night.alarmAt && night.alarmAt > Date.now()) n("cancelAlarm").catch(function () {});
+    }
+    ui.ringing = false;
+    if (night) {
+      data.wake = {
+        nightId: night.id, startedAt: night.startedAt, wokeAt: Date.now(), worries: night.worries || "",
+        mix: (night.mix || []).map(function (l) { return l.id; }), dreamId: null, step: "dream", quality: null, wakings: null,
+      };
+      data.night = null;
+      data.worries = "";
+    } else if (!data.wake) {
+      data.wake = { nightId: uid(), startedAt: null, wokeAt: Date.now(), worries: "", mix: [], dreamId: null, step: "dream", quality: null, wakings: null };
+    }
+    save();
+    tab("wake");
+  }
+  function saveWakeNight() {
+    var w = data.wake;
+    var night = L.cleanNight({
+      id: w.nightId, date: L.ymd(w.wokeAt), bedtime: w.startedAt, wake: w.wokeAt,
+      hours: L.hoursBetween(w.startedAt, w.wokeAt), quality: w.quality, wakings: w.wakings,
+      worries: w.worries, mix: w.mix, dreamId: w.dreamId, created: Date.now(),
+    });
+    data.nights = data.nights.filter(function (x) { return x.id !== night.id; });
+    data.nights.push(night);
+    w.step = "done";
+    save();
+    render();
+  }
+
+  function moonHtml() {
+    var hasVoice = !!voice();
+    if (rec.state === "recording") return '<button id="moon" class="moon rec" data-act="stop" aria-label="Done, write my dream down"><span class="timer" id="rec-time">' + clock(rec.seconds) + '</span><span class="sub">Tap when you\'re done</span></button>';
+    if (rec.state === "transcribing") return '<div id="moon" class="moon busy" role="status"><span class="big">Writing it down…</span><span class="sub" id="rec-progress"></span></div>';
+    if (hasVoice) return '<button id="moon" class="moon" data-act="start"><span class="big">Tell your dream</span><span class="sub">Tap and speak</span></button>';
+    return '<button id="moon" class="moon" data-act="type"><span class="big">Write your dream</span><span class="sub">Tap to start</span></button>';
+  }
+
+  function viewNight() {
+    var s = data.settings, night = data.night, playing = mixer && mixer.playing();
+    var html = "<h1>Night</h1>";
+    if (night) {
+      html += '<div class="card night-on"><div class="faint">Night started ' + esc(niceTime(night.startedAt)) + "</div>" +
+        (playing
+          ? "<p>Playing " + esc(mixer.ids().map(soundName).join(", ")) + ". " + (mixer.endsAt ? "Fades out and stops at " + esc(niceTime(mixer.endsAt)) + "." : "All night.") + "</p>"
+          : '<p class="soft">No sounds playing.</p>') +
+        (night.alarmAt ? "<p>Alarm at " + esc(niceTime(night.alarmAt)) + ".</p>" : '<p class="soft">No alarm. Tap I\'m awake when you get up.</p>') +
+        '<div class="row"><button class="btn primary" data-act="awake">I\'m awake</button>' + (playing ? '<button class="btn" data-act="stop-sounds">Stop sounds</button>' : "") + "</div>" +
+        '<button class="link" data-act="cancel-night">Cancel this night</button></div>';
+      return html + soundsHtml() + timerHtml() + breathHtml();
+    }
+    html += '<p class="soft">Wind down, then start the night. The sounds are made on this phone, so nothing needs the internet.</p>' +
+      '<div class="chips" role="group" aria-label="Mode">' +
+      [["sleep", "Sleep"], ["meditate", "Meditate"]].map(function (m) {
+        var on = s.mode === m[0];
+        return '<button class="chip' + (on ? " on" : "") + '" data-mode="' + m[0] + '" aria-pressed="' + on + '">' + m[1] + "</button>";
+      }).join("") + "</div>";
+    html += soundsHtml() + timerHtml() + breathHtml();
+    if (s.mode === "meditate") {
+      return html + '<div style="margin-top:18px"><button class="btn primary big" data-act="start-meditate">Start</button><p class="faint">Plays your sounds for the timer with the breathing pacer, then fades out.</p></div>';
+    }
+    html += '<h2>On your mind</h2><p class="faint">Write it down so you can let it go for tonight. It\'s kept with tonight\'s sleep log.</p>' +
+      '<textarea id="f-worries" data-field="worries" style="min-height:90px" placeholder="Anything to remember or let go of">' + esc(data.worries || "") + "</textarea>";
+    html += wakeHtml();
+    html += '<div style="margin-top:18px"><button class="btn primary big" data-act="start-night">Start the night</button></div>';
+    return html;
+  }
+
+  function soundsHtml() {
+    if (!mixer) return '<h2>Sounds</h2><p class="faint">This browser can\'t play the sounds.</p>';
+    var full = mixer.ids().length >= SleepSounds.MAX_LAYERS;
+    var html = '<h2>Sounds</h2><p class="faint">Mix up to ' + SleepSounds.MAX_LAYERS + ". Each has its own volume.</p><div class=\"sound-grid\">" +
+      SOUNDS.map(function (snd) {
+        var on = !!mixer.layers[snd.id];
+        return '<button class="snd' + (on ? " on" : "") + '" data-snd="' + snd.id + '" aria-pressed="' + on + '"' + (full && !on ? " disabled" : "") + ">" + esc(snd.name) + "</button>";
+      }).join("") + "</div>";
+    mixer.ids().forEach(function (id) {
+      html += '<div class="layer"><span>' + esc(soundName(id)) + '</span><input type="range" min="0" max="100" value="' + Math.round(mixer.layers[id].volume * 100) + '" data-vol="' + id + '" aria-label="' + esc(soundName(id)) + ' volume" />' +
+        '<button class="x" data-snd="' + id + '" aria-label="Turn off ' + esc(soundName(id)) + '">×</button></div>';
+    });
+    if (mixer.playing()) {
+      html += '<div class="layer"><span>All sounds</span><input type="range" min="0" max="100" value="' + Math.round(data.settings.volume * 100) + '" data-master="1" aria-label="Volume of all sounds" /><span style="min-width:44px"></span></div>';
+    }
+    html += '<h3>Saved mixes</h3>';
+    if (data.mixes.length) {
+      html += '<div class="chips">' + data.mixes.map(function (m) {
+        return ui.editMixes
+          ? '<button class="chip" data-mixdel="' + esc(m.id) + '" aria-label="Delete ' + esc(m.name) + '">× ' + esc(m.name) + "</button>"
+          : '<button class="chip" data-mix="' + esc(m.id) + '">' + esc(m.name) + "</button>";
+      }).join("") + "</div>";
+    } else {
+      html += '<p class="faint">None yet. Turn on a few sounds you like and save them as a mix.</p>';
+    }
+    html += '<div class="row"><button class="btn ghost" data-act="save-mix"' + (mixer.playing() ? "" : " disabled") + ">Save this mix</button>" +
+      (data.mixes.length ? '<button class="link" data-act="edit-mixes">' + (ui.editMixes ? "Done" : "Delete mixes") + "</button>" : "") + "</div>";
+    return html;
+  }
+  function timerHtml() {
+    var cur = data.settings.timerMin;
+    return '<h2>Sleep timer</h2><div class="chips" role="group" aria-label="Sleep timer">' +
+      L.TIMER_MINUTES.map(function (m) {
+        var on = cur === m;
+        return '<button class="chip' + (on ? " on" : "") + '" data-timer="' + m + '" aria-pressed="' + on + '">' + timerLabel(m) + "</button>";
+      }).join("") + "</div>" +
+      '<p class="faint">The sounds fade out over the last two minutes, then stop' + (mixer && mixer.endsAt ? ", at " + esc(niceTime(mixer.endsAt)) : "") + ".</p>";
+  }
+  function breathHtml() {
+    var cur = data.settings.breath;
+    var html = '<h2>Breathing</h2><div class="chips" role="group" aria-label="Breathing pattern">' +
+      Object.keys(L.BREATHING).map(function (k) {
+        var on = cur === k;
+        return '<button class="chip' + (on ? " on" : "") + '" data-breath="' + k + '" aria-pressed="' + on + '">' + esc(L.BREATHING[k].name) + "</button>";
+      }).join("") + "</div>";
+    if (ui.breath) {
+      html += '<div class="pacer-wrap"><div id="pacer" class="pacer" style="transform:scale(0.5)"></div><div id="pacer-label" class="pacer-label" aria-live="polite"></div><div id="pacer-round" class="faint"></div>' +
+        '<button class="btn ghost" data-act="breath-stop">Stop</button></div>';
+    } else {
+      html += '<p class="faint">' + (cur === "box" ? "In 4, hold 4, out 4, hold 4." : "In for 4, hold for 7, out for 8.") + '</p><button class="btn" data-act="breath-start">Start breathing</button>';
+    }
+    return html;
+  }
+  function wakeHtml() {
+    var s = data.settings;
+    return '<h2>Wake</h2><label class="switch"><input type="checkbox" data-field="wakeOn"' + (s.wakeOn ? " checked" : "") + " /> Wake me with an alarm</label>" +
+      '<label for="f-waketime">Wake time</label><input type="time" id="f-waketime" data-field="wakeTime" value="' + esc(s.wakeTime) + '" />' +
+      '<div class="chips" role="group" aria-label="Sleep for">' + [6, 7, 8, 9].map(function (h) {
+        return '<button class="chip" data-sleepfor="' + h + '">' + h + " h from now</button>";
+      }).join("") + "</div>" +
+      '<p class="faint">It starts quiet and gets louder. Snooze is ' + s.snooze + " minutes.</p>";
+  }
+
+  function viewWake() {
+    var w = data.wake, s = data.settings;
+    var html = '<div class="record"><h1>Good morning</h1>';
+    if (ui.ringing) {
+      html += '<div class="row" style="justify-content:center;margin:10px 0 18px"><button class="btn primary big" data-act="alarm-stop" style="width:auto">Stop alarm</button><button class="btn" data-act="alarm-snooze">Snooze ' + s.snooze + " min</button></div>";
+    }
+    if (!w) {
+      // While the alarm rings, the night is still going: Stop finishes it and starts the morning.
+      if (ui.ringing) return html + '<p class="soft">' + (data.night ? "Stop the alarm to tell your dream and log your night." : "Stop the alarm to start your morning.") + "</p></div>";
+      if (data.night) return html + '<p class="soft">Your night is still going.</p><button class="btn primary" data-act="awake">I\'m awake</button></div>';
+      return html + '<p class="soft">No night to finish.</p><button class="btn primary" data-act="awake">Start my morning</button></div>';
+    }
+    if (w.step === "dream") {
+      var err = rec.error ? '<div class="error" role="alert">' + esc(rec.error) + "</div>" : "";
+      html += '<p class="soft">Tell your dream before it fades.</p>' + moonHtml() + '<div class="under">' + err +
+        (rec.state === "idle" ? (voice() ? '<button class="link" data-act="type">Type it instead</button> · ' : "") + '<button class="link" data-act="skip-dream">No dream to tell</button>' : rec.state === "recording" ? '<button class="btn ghost" data-act="cancel">Cancel</button>' : "") +
+        "</div></div>";
+      return html;
+    }
+    html += "</div>";
+    if (w.step === "log") {
+      html += '<h2>How did you sleep?</h2><div class="chips quality" role="group" aria-label="Sleep quality, 1 to 10">' +
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (q) {
+          var on = w.quality === q;
+          return '<button class="chip' + (on ? " on" : "") + '" data-q="' + q + '" aria-pressed="' + on + '">' + q + "</button>";
+        }).join("") + '</div><p class="faint">1 is awful, 10 is the best night in ages.</p>';
+      if (w.quality) {
+        html += '<h2>Did you wake in the night?</h2><div class="chips" role="group" aria-label="Times you woke">' +
+          [[0, "No"], [1, "Once"], [2, "Twice"], [3, "3 times"], [4, "4 or more"]].map(function (x) {
+            return '<button class="chip" data-w="' + x[0] + '">' + x[1] + "</button>";
+          }).join("") + "</div>";
+      }
+      return html;
+    }
+    var night = data.nights.filter(function (n) { return n.id === w.nightId; })[0];
+    html += '<div class="card"><h2 style="margin-top:0">Saved</h2>' +
+      (night && night.hours != null ? "<p><b>" + night.hours + " hours</b> of sleep</p>" : "") +
+      "<p>Quality " + (night ? night.quality : "") + " of 10 · " + (night && night.wakings ? "woke " + night.wakings + (night.wakings >= 4 ? "+ times" : night.wakings === 1 ? " time" : " times") : "slept through") + "</p>" +
+      '<div class="row"><div style="flex:1;min-width:130px"><label for="f-bed">Bedtime</label><input type="time" id="f-bed" value="' + (w.startedAt ? hmOf(w.startedAt) : "") + '" /></div>' +
+      '<div style="flex:1;min-width:130px"><label for="f-woke">Woke</label><input type="time" id="f-woke" value="' + hmOf(w.wokeAt) + '" /></div></div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" data-act="fix-times">Save times</button>' + (w.dreamId ? '<button class="btn ghost" data-open="' + esc(w.dreamId) + '">See the dream</button>' : "") + "</div>" +
+      (w.worries ? '<p class="faint">Last night\'s note: ' + esc(w.worries) + "</p>" : "") + "</div>" +
+      '<button class="btn primary" data-act="wake-done">Done</button>';
+    return html;
+  }
+
+  function sleepPatternsHtml() {
+    var s = data.settings, nights = data.nights;
+    var html = "<h2>Sleep</h2>";
+    if (!nights.length) {
+      return html + '<div class="card"><p class="soft" style="margin-top:0">Your sleep patterns show up here after a few nights. Start a night from the Night tab, or log one by hand.</p><button class="btn" data-act="log-night">Log a night</button></div>';
+    }
+    var a7 = L.averageHours(nights, 7), a30 = L.averageHours(nights, 30), st = L.bedtimeSteadiness(nights, 30), debt = L.sleepDebt(nights, s.goal);
+    html += '<div class="card">' +
+      "<p style=\"margin-top:0\"><b>Average sleep</b>: " + (a7 != null ? a7 + " h this week" : "nothing logged this week") + (a30 != null ? ", " + a30 + " h over 30 days" : "") + ". Your goal is " + s.goal + " h.</p>" +
+      "<p><b>Sleep debt this week</b>: " + (debt.nights ? (debt.hours ? debt.hours + " h under your goal, over " + debt.nights + (debt.nights === 1 ? " night" : " nights") : "none, every night met your goal") : "no nights logged yet") + ".</p>" +
+      (st ? "<p><b>Bedtime</b>: usually around " + esc(st.average) + ", give or take " + st.spread + " minutes. " + (st.spread <= 30 ? "That's steady." : "A steadier bedtime usually means better sleep.") + "</p>" : '<p class="faint">Bedtime steadiness shows after three nights with a bedtime.</p>') +
+      "</div>";
+    var t = L.themesAfterShortNights(nights, data.entries, DreamThemes.analyze, s.goal);
+    if (t.shortDreams) {
+      html += '<div class="card"><b>Dreams after short nights</b><p class="soft small">' + t.shortDreams + (t.shortDreams === 1 ? " dream" : " dreams") + " followed a night an hour or more under your goal" + (t.themes.length ? ". Themes in them:" : ", with no common themes.") + "</p>" +
+        t.themes.slice(0, 6).map(function (x) { return '<div class="spread small"><span>' + esc(x.name) + '</span><span class="faint">' + x.short + " after short nights · " + x.other + " after others</span></div>"; }).join("") + "</div>";
+    }
+    html += "<h3>Recent nights</h3>";
+    nights.slice().sort(function (a, b) { return b.date.localeCompare(a.date) || b.created - a.created; }).slice(0, 14).forEach(function (n) {
+      html += '<div class="spread small night-row"><span>' + esc(niceDate(n.date)) + "</span><span>" + (n.hours != null ? n.hours + " h" : "–") + (n.quality ? " · " + n.quality + "/10" : "") + (n.wakings != null ? " · woke " + n.wakings : "") +
+        (n.dreamId && find(n.dreamId) ? ' · <button class="link" style="padding:0;min-height:0" data-open="' + esc(n.dreamId) + '">dream</button>' : "") + "</span></div>";
+    });
+    html += '<button class="btn" data-act="log-night" style="margin-top:10px">Log a night</button>';
+    return html;
+  }
+  function logNightSheet() {
+    var st = L.bedtimeSteadiness(data.nights, 30);
+    var morning = new Date().getHours() < 12;
+    var q = sheet.quality, w = sheet.wakings;
+    return '<div class="sheet-back" data-act="close-sheet"><div class="sheet" role="dialog" aria-label="Log a night" data-stop="1">' +
+      '<h2 style="margin-top:0">Log a night</h2>' +
+      '<label for="f-ndate">Morning you woke</label><input type="date" id="f-ndate" value="' + esc(sheet.date || today()) + '" max="' + today() + '" />' +
+      '<div class="row"><div style="flex:1;min-width:130px"><label for="f-nbed">Bedtime</label><input type="time" id="f-nbed" value="' + esc(sheet.bed || (st ? st.average : "23:00")) + '" /></div>' +
+      '<div style="flex:1;min-width:130px"><label for="f-nwake">Woke</label><input type="time" id="f-nwake" value="' + esc(sheet.wake || (morning ? hmOf(Date.now()) : "07:00")) + '" /></div></div>' +
+      "<label>Quality</label><div class=\"chips quality\">" + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (x) {
+        return '<button class="chip' + (q === x ? " on" : "") + '" data-nq="' + x + '" aria-pressed="' + (q === x) + '">' + x + "</button>";
+      }).join("") + "</div>" +
+      "<label>Woke in the night</label><div class=\"chips\">" + [[0, "No"], [1, "Once"], [2, "Twice"], [3, "3 times"], [4, "4+"]].map(function (x) {
+        return '<button class="chip' + (w === x[0] ? " on" : "") + '" data-nw="' + x[0] + '" aria-pressed="' + (w === x[0]) + '">' + x[1] + "</button>";
+      }).join("") + "</div>" +
+      '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="save-night">Save</button><button class="btn ghost" data-act="close-sheet">Cancel</button></div>' +
+      "</div></div>";
+  }
+  // Keeps what's typed in the sheet when a chip tap redraws it.
+  function rememberNightInputs() {
+    ["date:f-ndate", "bed:f-nbed", "wake:f-nwake"].forEach(function (p) {
+      var k = p.split(":"), el = document.getElementById(k[1]);
+      if (el && el.value) sheet[k[0]] = el.value;
+    });
+  }
+  function saveLoggedNight() {
+    var date = document.getElementById("f-ndate").value || today();
+    var p = date.split("-"), base = new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0).getTime();
+    var wake = L.atTime(document.getElementById("f-nwake").value, base, false);
+    var bed = L.atTime(document.getElementById("f-nbed").value, base, true);
+    var night = L.cleanNight({ id: uid(), date: date, bedtime: bed, wake: wake, hours: L.hoursBetween(bed, wake), quality: sheet.quality, wakings: sheet.wakings, created: Date.now() });
+    if (!night || night.hours == null) { toast("Check the bedtime and wake time."); return; }
+    data.nights.push(night);
+    save();
+    sheet = null;
+    render();
+    toast("Night logged: " + night.hours + " h");
+  }
+  function refreshStatus(openWake) {
+    var n = sleepNative();
+    if (!n) return;
+    n("status").then(function (st) {
+      ui.status = st;
+      var wasRinging = ui.ringing;
+      ui.ringing = !!st.ringing;
+      if (openWake && (st.openedForWake || st.ringing)) {
+        n("wakeShown").catch(function () {});
+        if (view.name !== "wake") { tab("wake"); return; }
+      }
+      if (wasRinging !== ui.ringing || view.name === "settings") render();
+    }, function () {});
+  }
+  function setReminder() {
+    var n = sleepNative(), s = data.settings, p = String(s.reminderTime || "22:00").split(":");
+    if (!n) { if (s.reminderOn) toast("The bedtime reminder works in the Android app."); return; }
+    var go2 = s.reminderOn ? n("askNotifications") : Promise.resolve();
+    go2.then(function () { return n("setReminder", { on: !!s.reminderOn, hour: +p[0] || 22, minute: +p[1] || 0 }); })
+      .then(function () { refreshStatus(false); if (s.reminderOn) toast("Reminder set for " + s.reminderTime + " every evening"); }, function () {});
+  }
+
 
   // ---- Brain (paid readings) -----------------------------------------------------------------------------
   function brain(method, path, body) {
@@ -764,6 +1252,16 @@
       moods: d.moods.slice(), source: d.source, seconds: d.seconds || 0, versions: [], readings: [],
     };
     data.entries.push(entry);
+    if (data.wake && data.wake.step === "dream") {
+      entry.nightId = data.wake.nightId;
+      data.wake.dreamId = entry.id;
+      data.wake.step = "log";
+      if (!save()) return;
+      draft = null;
+      tab("wake");
+      toast("Dream saved. Now, how did you sleep?");
+      return;
+    }
     if (!save()) return;
     draft = null;
     stack = [];
@@ -774,11 +1272,11 @@
   }
 
   function exportBackup() {
-    var blob = new Blob([JSON.stringify({ app: "dream-journal", version: 1, exported: new Date().toISOString(), entries: data.entries }, null, 2)], { type: "application/json" });
+    var blob = new Blob([JSON.stringify(L.makeBackup(data), null, 2)], { type: "application/json" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = "dream-journal-" + today() + ".json";
+    a.download = "victis-sleep-" + today() + ".json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -789,25 +1287,25 @@
     reader.onload = function () {
       try {
         var j = JSON.parse(reader.result);
-        if (!j || j.app !== "dream-journal" || !Array.isArray(j.entries)) throw new Error("not ours");
-        var have = {};
-        data.entries.forEach(function (e) { have[e.id] = true; });
-        var added = 0;
-        j.entries.forEach(function (e) {
-          if (!e || typeof e.text !== "string" || !e.id || have[e.id]) return;
-          data.entries.push({
+        var added = L.mergeBackup(data, j, function (e) {
+          if (!e || typeof e.text !== "string" || !e.id) return null;
+          return {
             id: String(e.id), created: +e.created || Date.now(), updated: +e.updated || Date.now(),
             date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : today(), title: String(e.title || ""), text: e.text,
             moods: Array.isArray(e.moods) ? e.moods.map(String) : [], source: e.source === "voice" ? "voice" : "typed",
             seconds: +e.seconds || 0, versions: Array.isArray(e.versions) ? e.versions : [], readings: Array.isArray(e.readings) ? e.readings : [],
-          });
-          added++;
+            nightId: e.nightId ? String(e.nightId) : undefined,
+          };
         });
         save();
         render();
-        toast(added ? "Restored " + added + (added === 1 ? " dream" : " dreams") : "Nothing new in that backup");
+        var bits = [];
+        if (added.entries) bits.push(added.entries + (added.entries === 1 ? " dream" : " dreams"));
+        if (added.nights) bits.push(added.nights + (added.nights === 1 ? " night" : " nights"));
+        if (added.mixes) bits.push(added.mixes + (added.mixes === 1 ? " mix" : " mixes"));
+        toast(bits.length ? "Restored " + bits.join(", ") : "Nothing new in that backup");
       } catch (err) {
-        toast("That file isn't a Dream Journal backup.");
+        toast("That file isn't a Victis Sleep or Dream Journal backup.");
       }
     };
     reader.readAsText(file);
@@ -815,7 +1313,7 @@
 
   // ---- Events --------------------------------------------------------------------------------------------
   document.addEventListener("click", function (ev) {
-    var el = ev.target.closest("[data-tab],[data-act],[data-open],[data-mood],[data-style],[data-setstyle]");
+    var el = ev.target.closest("[data-tab],[data-act],[data-open],[data-mood],[data-style],[data-setstyle],[data-snd],[data-timer],[data-mix],[data-mixdel],[data-breath],[data-mode],[data-sleepfor],[data-q],[data-w],[data-nq],[data-nw],[data-goal],[data-snooze]");
     if (!el) return;
     if (el.hasAttribute("data-stop") && !ev.target.closest("[data-act],[data-style]")) return;
     if (el.dataset.tab) { tab(el.dataset.tab); return; }
@@ -830,9 +1328,57 @@
     }
     if (el.dataset.style) { sheet.style = el.dataset.style; render(); return; }
     if (el.dataset.setstyle) { data.settings.style = el.dataset.setstyle; save(); render(); return; }
+    var ds = el.dataset, s = data.settings;
+    if (ds.snd) { toggleSound(ds.snd); return; }
+    if (ds.timer !== undefined) { applyTimer(+ds.timer); return; }
+    if (ds.mix) { loadMix(ds.mix); return; }
+    if (ds.mixdel) { data.mixes = data.mixes.filter(function (m) { return m.id !== ds.mixdel; }); if (!data.mixes.length) ui.editMixes = false; save(); render(); return; }
+    if (ds.breath) { s.breath = ds.breath; save(); if (ui.breath) startBreath(); else render(); return; }
+    if (ds.mode) { s.mode = ds.mode; if (ds.mode === "meditate" && (!s.timerMin || s.timerMin > 60)) s.timerMin = 15; save(); render(); return; }
+    if (ds.sleepfor) { var at = L.wakeAfter(+ds.sleepfor); at = Math.round(at / 300000) * 300000; s.wakeTime = L.hm(at); s.wakeOn = true; save(); render(); toast("Alarm at " + niceTime(at)); return; }
+    if (ds.q) { data.wake.quality = +ds.q; save(); render(); return; }
+    if (ds.w !== undefined) { data.wake.wakings = +ds.w; saveWakeNight(); return; }
+    if (ds.nq) { rememberNightInputs(); sheet.quality = +ds.nq; render(); return; }
+    if (ds.nw !== undefined) { rememberNightInputs(); sheet.wakings = +ds.nw; render(); return; }
+    if (ds.goal) { s.goal = +ds.goal; save(); render(); return; }
+    if (ds.snooze) { s.snooze = +ds.snooze; save(); render(); return; }
     var act = el.dataset.act;
     var e = view.id ? find(view.id) : null;
     switch (act) {
+      case "start-night": startTheNight(); break;
+      case "start-meditate": startMeditation(); break;
+      case "cancel-night": if (confirm("Cancel tonight? The sounds stop and the alarm is turned off.")) cancelNight(); break;
+      case "stop-sounds": stopSounds(); break;
+      case "awake": wakeUp(); break;
+      case "alarm-stop": wakeUp(); break;
+      case "alarm-snooze":
+        var sn = sleepNative();
+        ui.ringing = false;
+        if (sn) sn("snooze").catch(function () {});
+        render();
+        break;
+      case "skip-dream": data.wake.step = "log"; save(); render(); break;
+      case "fix-times":
+        var w = data.wake, bedT = (document.getElementById("f-bed") || {}).value, wokeT = (document.getElementById("f-woke") || {}).value;
+        var woke = L.atTime(wokeT, w.wokeAt, false) || w.wokeAt, bed = bedT ? L.atTime(bedT, woke, true) : w.startedAt;
+        if (bed && woke && !L.hoursBetween(bed, woke)) { toast("Bedtime has to be before you woke."); return; }
+        w.startedAt = bed; w.wokeAt = woke;
+        saveWakeNight();
+        toast("Times saved");
+        break;
+      case "wake-done": data.wake = null; save(); tab("record"); break;
+      case "save-mix": saveMix(); break;
+      case "edit-mixes": ui.editMixes = !ui.editMixes; render(); break;
+      case "breath-start": startBreath(); break;
+      case "breath-stop": stopBreath(); render(); break;
+      case "log-night": sheet = { kind: "night", quality: null, wakings: null }; render(); break;
+      case "save-night": saveLoggedNight(); break;
+      case "ask-notify": var an = sleepNative(); if (an) an("askNotifications").then(function () { refreshStatus(false); }); break;
+      case "alarm-settings": var as = sleepNative(); if (as) as("openAlarmSettings"); break;
+      case "wipe-sleep":
+        if (!confirm("Delete the whole sleep log and every saved mix? Your dreams stay. This can't be undone.")) return;
+        data.nights = []; data.mixes = []; save(); render(); toast("Sleep log deleted");
+        break;
       case "start": startRecording(); break;
       case "stop": stopRecording(); break;
       case "cancel": cancelRecording(); break;
@@ -920,6 +1466,22 @@
       return;
     }
     if (draft && (f === "text" || f === "title" || f === "date")) draft[f] = ev.target.value;
+    if (f === "worries") { data.worries = ev.target.value.slice(0, 4000); save(); }
+  });
+  // Volume sliders change the sound as they move, without redrawing the screen.
+  document.addEventListener("input", function (ev) {
+    var t = ev.target;
+    if (!mixer || !t.dataset) return;
+    if (t.dataset.vol) mixer.setLayerVolume(t.dataset.vol, +t.value / 100);
+    if (t.dataset.master) { data.settings.volume = +t.value / 100; mixer.setVolume(data.settings.volume); }
+  });
+  document.addEventListener("change", function (ev) {
+    var t = ev.target, f = t.dataset && t.dataset.field, s = data.settings;
+    if (t.dataset && (t.dataset.vol || t.dataset.master)) { save(); return; }
+    if (f === "wakeOn") { s.wakeOn = t.checked; save(); return; }
+    if (f === "wakeTime" && t.value) { s.wakeTime = t.value; s.wakeOn = true; save(); render(); return; }
+    if (f === "reminderOn") { s.reminderOn = t.checked; save(); setReminder(); return; }
+    if (f === "reminderTime" && t.value) { s.reminderTime = t.value; save(); if (s.reminderOn) setReminder(); return; }
   });
 
   document.addEventListener("change", function (ev) {
@@ -928,6 +1490,24 @@
       ev.target.value = "";
     }
   });
+
+  (function listen() {
+    var cap = window.Capacitor;
+    if (!sleepNative() || !cap.addListener) return;
+    cap.addListener("VictisSleep", "alarm", function (e) {
+      ui.ringing = e && e.state === "ringing";
+      if (ui.ringing) { if (view.name !== "wake") tab("wake"); else render(); return; }
+      if (e && e.state === "snoozed") toast("Snoozed for " + e.minutes + " minutes");
+      render();
+    });
+    cap.addListener("VictisSleep", "night", function () { if (mixer && mixer.playing() && !mixer.endsAt) return; render(); });
+    cap.addListener("VictisSleep", "wake", function () { refreshStatus(true); });
+    // Back on screen: check the alarm, and make sure sounds that are playing keep going with the screen off.
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { refreshStatus(true); keepPlayingWithScreenOff(); } });
+    refreshStatus(true);
+  })();
+  // For the emulator checks: the mixer and what the alarm is doing.
+  window.victisSleepDebug = { mixer: mixer, status: function () { var n = sleepNative(); return n ? n("status") : Promise.resolve(null); } };
 
   render();
 })();

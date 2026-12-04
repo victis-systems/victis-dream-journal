@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "systems.victis.dreamjournal"
+    namespace = "systems.victis.sleep"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "systems.victis.dreamjournal"
+        applicationId "systems.victis.sleep"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

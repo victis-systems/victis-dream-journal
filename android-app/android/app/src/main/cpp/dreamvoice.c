@@ -43,7 +43,7 @@ static void asset_close(void *ctx) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeLoadAsset(JNIEnv *env, jclass cls, jobject assets, jstring name) {
+Java_systems_victis_sleep_DreamVoicePlugin_nativeLoadAsset(JNIEnv *env, jclass cls, jobject assets, jstring name) {
     (void)cls;
     AAssetManager *mgr = AAssetManager_fromJava(env, assets);
     const char *n = (*env)->GetStringUTFChars(env, name, NULL);
@@ -62,7 +62,7 @@ Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeLoadAsset(JNIEnv *env, j
 }
 
 JNIEXPORT jstring JNICALL
-Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeTranscribe(JNIEnv *env, jclass cls, jlong handle, jfloatArray pcm, jint threads) {
+Java_systems_victis_sleep_DreamVoicePlugin_nativeTranscribe(JNIEnv *env, jclass cls, jlong handle, jfloatArray pcm, jint threads) {
     (void)cls;
     struct whisper_context *ctx = (struct whisper_context *)(intptr_t)handle;
     if (!ctx) return NULL;
@@ -123,19 +123,19 @@ Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeTranscribe(JNIEnv *env, 
 }
 
 JNIEXPORT jint JNICALL
-Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeProgress(JNIEnv *env, jclass cls) {
+Java_systems_victis_sleep_DreamVoicePlugin_nativeProgress(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     return atomic_load(&g_progress);
 }
 
 JNIEXPORT void JNICALL
-Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeCancel(JNIEnv *env, jclass cls) {
+Java_systems_victis_sleep_DreamVoicePlugin_nativeCancel(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     atomic_store(&g_cancel, 1);
 }
 
 JNIEXPORT void JNICALL
-Java_systems_victis_dreamjournal_DreamVoicePlugin_nativeFree(JNIEnv *env, jclass cls, jlong handle) {
+Java_systems_victis_sleep_DreamVoicePlugin_nativeFree(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     struct whisper_context *ctx = (struct whisper_context *)(intptr_t)handle;
     if (ctx) whisper_free(ctx);

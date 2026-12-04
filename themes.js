@@ -1,5 +1,5 @@
 /*
- * Dream Journal: the free themes, matched in plain code on the phone. No AI and no network.
+ * Victis Sleep: the free dream themes, matched in plain code on the phone. No AI and no network.
  *
  * Two layers, both simple word matching (so they can be wrong, and the app says so):
  *
