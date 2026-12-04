@@ -18,4 +18,7 @@ For a deeper look, an AI reading pulls out the feelings, people and symbols in o
 <b>What makes it different</b>
 Based on a search of F-Droid's public library on 12/4/2026, we found no other dream journal that lets you speak a dream the moment you wake and turns it into text on your phone, with the speech model built into the app so it never has to download one, and then finds the dream's themes and the patterns across your journal for free, on the phone. Your voice never leaves your phone, the journal works with no connection, and the app collects no data, has no account and no tracking, uses no Google services, and runs in the background only while your sleep sounds play or your alarm rings, so it doesn't drain your battery when it's closed. The only time it goes online is when you ask for an optional paid AI reading, and then it sends only that one dream's text.
 
+<b>NON-FREE NETWORK</b>
+AI readings are the only part that goes online, and only when you ask for one. That one dream's text goes to the developer's server on Cloudflare, which uses Anthropic's Claude API to write the reading; the reading comes back and is saved on your phone. The server keeps neither the dream nor the reading, only your block balance or this month's count of free readings. Anthropic gets the dream with an anonymous ID that changes every month. It's online because the reading instructions took 1.5 years to develop, and an open-source app can't keep them private. Everything else works offline.
+
 No account. No ads. No tracking. Your dreams and nights stay on your phone.
