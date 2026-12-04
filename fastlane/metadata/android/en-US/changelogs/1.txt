@@ -1,1 +1,1 @@
-First release: speak a dream and Whisper writes it down offline, a dated journal with edit history, free themes and patterns, backups, and optional AI readings in five styles.
+First release: sleep sounds made on the phone (mix up to five), a sleep timer with a fade, breathing pacer, worries note, a gentle alarm with snooze, a two-tap sleep log saved with your dream, sleep and dream patterns, offline speech to text with Whisper, one backup file, and optional AI dream readings.

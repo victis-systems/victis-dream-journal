@@ -1,4 +1,4 @@
-package systems.victis.dreamjournal;
+package systems.victis.sleep;
 
 import android.app.Activity;
 import android.content.Intent;

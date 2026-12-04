@@ -20,7 +20,7 @@ const files = ["index.html", "manifest.json", "icon-192.png", "icon-512.png", "i
 const optional = ["foods.json"];
 
 // Every cdnjs library the page can load, and where its copy comes from.
-// Dream Journal's page loads none (backups are a JSON file), so
+// Victis Sleep's page loads none (backups are a JSON file), so
 // this is empty; the check below still stops the build if one appears.
 const vendored = {};
 
