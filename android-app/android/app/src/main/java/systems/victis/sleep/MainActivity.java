@@ -55,12 +55,26 @@ public class MainActivity extends BridgeActivity {
     }
 
     // Opened by the wake alarm: show over the lock screen and turn the screen on, so stopping the alarm and
-    // telling the dream don't need unlocking first. Only for the alarm, never otherwise.
+    // telling the dream don't need unlocking first. Only for the alarm, never otherwise: this activity is the
+    // launcher, so any app can start it with the same extra, and only a ringing alarm counts.
     private void showForWake(Intent intent) {
         if (intent == null || !intent.getBooleanExtra(SleepAlarms.EXTRA_WAKE, false)) return;
+        if (!AlarmService.ringing) return;
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
+        }
+    }
+
+    // Once the morning screen is left (or the screen goes off) and the alarm isn't ringing, the journal goes back
+    // behind the lock screen. Otherwise the flag would stay on and the dreams would show over the lock screen on
+    // later nights too.
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (Build.VERSION.SDK_INT >= 27 && !AlarmService.ringing) {
+            setShowWhenLocked(false);
+            setTurnScreenOn(false);
         }
     }
 }

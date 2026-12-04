@@ -317,16 +317,23 @@
     if (this.endsAt) src.stop(now + Math.max(0.1, (this.endsAt - Date.now()) / 1000) + 0.05);
     this.layers[id] = { gain: gain, src: src, volume: volume };
   };
-  SleepMixer.prototype.ids = function () { return Object.keys(this.layers); };
+  SleepMixer.prototype.ids = function () {
+    // The timer's tidy-up runs on a page timer, which can fire late with the screen off. Once the audio clock has
+    // stopped the sound, don't keep reporting layers that are already silent (tapping one would do nothing).
+    if (this.endsAt && Date.now() > this.endsAt + 300 && this._token === this._endToken) this._ended();
+    return Object.keys(this.layers);
+  };
   SleepMixer.prototype.playing = function () { return this.ids().length > 0; };
   /** Adds a sound. Returns false if five are already playing. */
   SleepMixer.prototype.add = function (id, volume) {
-    if (this.layers[id]) return true;
+    var def = SOUNDS.filter(function (s) { return s.id === id; })[0];
+    if (!def) return false; // not one of the 13 (a mix from an old or edited backup): skip it rather than throw
+    if (this.ids().indexOf(id) >= 0) return true;
     if (this.ids().length >= MAX_LAYERS) return false;
     this._ensure();
     if (this.ctx.state !== "running") this.ctx.resume();
-    var def = SOUNDS.filter(function (s) { return s.id === id; })[0];
-    this._startLayer(id, volume == null ? (def ? def.vol : 0.6) : volume);
+    var v = Number(volume);
+    this._startLayer(id, volume == null || !isFinite(v) ? def.vol : Math.max(0, Math.min(1, v)));
     return true;
   };
   SleepMixer.prototype.remove = function (id) {
@@ -367,6 +374,7 @@
     if (!seconds || !this.ctx) return;
     var self = this, ctx = this.ctx, now = ctx.currentTime, plan = fadePlan(seconds, fadeSeconds);
     var token = ++this._token;
+    this._endToken = token;
     this.timerSeconds = seconds;
     this.endsAt = Date.now() + seconds * 1000;
     var g = this.master.gain;
@@ -378,15 +386,22 @@
     // Tidy up once it has ended (the audio has already stopped on its own by then).
     this._endTimer = setTimeout(function () {
       if (token !== self._token) return;
-      self.layers = {};
-      self.endsAt = 0;
-      self.timerSeconds = 0;
-      self.master.gain.cancelScheduledValues(self.ctx.currentTime);
-      self.master.gain.setValueAtTime(self.volume, self.ctx.currentTime);
-      // Nothing is playing now: let go of the audio stream until a sound is picked again.
-      try { self.ctx.suspend(); } catch (e) {}
-      if (self.onEnd) self.onEnd();
+      self._ended();
     }, seconds * 1000 + 300);
+  };
+  /** The timer has run out (the audio already stopped on the audio clock): forget the layers and let go of audio. */
+  SleepMixer.prototype._ended = function () {
+    this._token++;
+    if (this._endTimer) clearTimeout(this._endTimer);
+    this._endTimer = null;
+    this.layers = {};
+    this.endsAt = 0;
+    this.timerSeconds = 0;
+    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.master.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+    // Nothing is playing now: let go of the audio stream until a sound is picked again.
+    try { this.ctx.suspend(); } catch (e) {}
+    if (this.onEnd) this.onEnd();
   };
   /** Turns the timer off and keeps the sounds going at full volume (they're restarted, since a stop can't be undone). */
   SleepMixer.prototype.clearTimer = function () {
