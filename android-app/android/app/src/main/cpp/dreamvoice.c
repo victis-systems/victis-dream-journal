@@ -42,6 +42,41 @@ static void asset_close(void *ctx) {
     AAsset_close((AAsset *)ctx);
 }
 
+// NewStringUTF takes Java's "modified UTF-8", not plain UTF-8, and aborts the app (with CheckJNI) on anything
+// else. Whisper's text is bytes from its tokens, so a letter can be cut in half where two segments meet, and an
+// emoji is a 4-byte sequence. This copies the valid letters, writes 4-byte ones as the surrogate pair Java
+// expects, and drops broken bytes. `out` needs room for 2 * len + 1 bytes.
+static void to_modified_utf8(const unsigned char *in, size_t len, char *out) {
+    size_t i = 0, o = 0;
+    while (i < len) {
+        unsigned char c = in[i];
+        if (c >= 0x01 && c <= 0x7F) { out[o++] = (char)c; i++; continue; }
+        if (c >= 0xC2 && c <= 0xDF && i + 1 < len && (in[i + 1] & 0xC0) == 0x80) {
+            out[o++] = (char)c; out[o++] = (char)in[i + 1]; i += 2; continue;
+        }
+        if (c >= 0xE0 && c <= 0xEF && i + 2 < len && (in[i + 1] & 0xC0) == 0x80 && (in[i + 2] & 0xC0) == 0x80
+            && !(c == 0xE0 && in[i + 1] < 0xA0) && !(c == 0xED && in[i + 1] >= 0xA0)) {
+            out[o++] = (char)c; out[o++] = (char)in[i + 1]; out[o++] = (char)in[i + 2]; i += 3; continue;
+        }
+        if (c >= 0xF0 && c <= 0xF4 && i + 3 < len && (in[i + 1] & 0xC0) == 0x80 && (in[i + 2] & 0xC0) == 0x80
+            && (in[i + 3] & 0xC0) == 0x80 && !(c == 0xF0 && in[i + 1] < 0x90) && !(c == 0xF4 && in[i + 1] >= 0x90)) {
+            unsigned long cp = ((unsigned long)(c & 0x07) << 18) | ((unsigned long)(in[i + 1] & 0x3F) << 12)
+                | ((unsigned long)(in[i + 2] & 0x3F) << 6) | (unsigned long)(in[i + 3] & 0x3F);
+            cp -= 0x10000;
+            unsigned int half[2] = { 0xD800 + (unsigned int)(cp >> 10), 0xDC00 + (unsigned int)(cp & 0x3FF) };
+            for (int h = 0; h < 2; h++) {
+                out[o++] = (char)(0xE0 | (half[h] >> 12));
+                out[o++] = (char)(0x80 | ((half[h] >> 6) & 0x3F));
+                out[o++] = (char)(0x80 | (half[h] & 0x3F));
+            }
+            i += 4;
+            continue;
+        }
+        i++; // a broken or stray byte: leave it out
+    }
+    out[o] = 0;
+}
+
 JNIEXPORT jlong JNICALL
 Java_systems_victis_sleep_DreamVoicePlugin_nativeLoadAsset(JNIEnv *env, jclass cls, jobject assets, jstring name) {
     (void)cls;
@@ -68,6 +103,7 @@ Java_systems_victis_sleep_DreamVoicePlugin_nativeTranscribe(JNIEnv *env, jclass 
     if (!ctx) return NULL;
     jsize n = (*env)->GetArrayLength(env, pcm);
     jfloat *samples = (*env)->GetFloatArrayElements(env, pcm, NULL);
+    if (!samples) return NULL; // out of memory: the page says it couldn't write the dream down
 
     struct whisper_full_params wp = whisper_full_default_params(WHISPER_SAMPLING_BEAM_SEARCH);
     wp.beam_search.beam_size = 3;
@@ -117,8 +153,12 @@ Java_systems_victis_sleep_DreamVoicePlugin_nativeTranscribe(JNIEnv *env, jclass 
         out[len] = 0;
     }
     atomic_store(&g_progress, 100);
-    jstring s = (*env)->NewStringUTF(env, out);
+    char *safe = malloc(2 * len + 1);
+    if (!safe) { free(out); return NULL; }
+    to_modified_utf8((const unsigned char *)out, len, safe);
     free(out);
+    jstring s = (*env)->NewStringUTF(env, safe);
+    free(safe);
     return s;
 }
 

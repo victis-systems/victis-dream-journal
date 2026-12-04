@@ -151,6 +151,7 @@
 
   var STORE_KEY = "dreamjournal.v1";
   var BRAIN = "https://systems-api.victis.systems/api";
+  var BRAIN_TIMEOUT_MS = 120000;
   var STYLES = [
     { id: "plain", name: "Plain", about: "Clear and direct: the feelings, the people and symbols, and what it might be about." },
     { id: "gentle", name: "Gentle", about: "Warm and calm, like a kind friend who knows about dreams." },
@@ -182,9 +183,12 @@
       var d = JSON.parse(raw);
       var b = blank();
       if (!d || !Array.isArray(d.entries)) return b;
-      d.settings = Object.assign(b.settings, d.settings || {});
-      d.nights = Array.isArray(d.nights) ? d.nights : [];
-      d.mixes = Array.isArray(d.mixes) ? d.mixes : [];
+      // A damaged item (null, or a night with no date) would stop every screen from drawing, so it's left out.
+      var isObj = function (x) { return !!x && typeof x === "object"; };
+      d.entries = d.entries.filter(isObj);
+      d.settings = Object.assign(b.settings, isObj(d.settings) ? d.settings : {});
+      d.nights = Array.isArray(d.nights) ? d.nights.filter(function (n) { return isObj(n) && n.id && typeof n.date === "string"; }) : [];
+      d.mixes = Array.isArray(d.mixes) ? d.mixes.filter(function (m) { return isObj(m) && m.id && Array.isArray(m.layers); }) : [];
       d.night = d.night && d.night.startedAt ? d.night : null;
       d.wake = d.wake && d.wake.nightId ? d.wake : null;
       d.worries = typeof d.worries === "string" ? d.worries : "";
@@ -710,12 +714,7 @@
   function hmOf(ms) { return L.hm(ms); }
   function niceTime(ms) { return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
   /** The next time the clock shows "07:00" (today if it's still ahead, otherwise tomorrow). */
-  function nextAt(text) {
-    var p = String(text || "07:00").split(":"), d = new Date();
-    d.setHours(+p[0] || 0, +p[1] || 0, 0, 0);
-    if (d.getTime() <= Date.now() + 60000) d.setTime(d.getTime() + 86400000);
-    return d.getTime();
-  }
+  function nextAt(text) { return L.nextAt(text); }
   function currentMix() {
     if (!mixer) return [];
     return mixer.ids().map(function (id) { return { id: id, volume: mixer.layers[id].volume }; });
@@ -1108,10 +1107,10 @@
     }, function () {});
   }
   function setReminder() {
-    var n = sleepNative(), s = data.settings, p = String(s.reminderTime || "22:00").split(":");
+    var n = sleepNative(), s = data.settings, p = L.parseHM(s.reminderTime) || { hour: 22, minute: 0 };
     if (!n) { if (s.reminderOn) toast("The bedtime reminder works in the Android app."); return; }
     var go2 = s.reminderOn ? n("askNotifications") : Promise.resolve();
-    go2.then(function () { return n("setReminder", { on: !!s.reminderOn, hour: +p[0] || 22, minute: +p[1] || 0 }); })
+    go2.then(function () { return n("setReminder", { on: !!s.reminderOn, hour: p.hour, minute: p.minute }); })
       .then(function () { refreshStatus(false); if (s.reminderOn) toast("Reminder set for " + s.reminderTime + " every evening"); }, function () {});
   }
 
@@ -1121,14 +1120,22 @@
     var headers = {};
     if (data.settings.aiKey) headers.Authorization = "Key " + data.settings.aiKey;
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(BRAIN + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    // A connection that hangs (a captive Wi-Fi page, one bar of signal) would leave "Reading…" stuck until the app
+    // is closed, so give up after a while. The dream is already saved either way.
+    var ctl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, BRAIN_TIMEOUT_MS) : null;
+    var done = function () { if (timer) clearTimeout(timer); };
+    return fetch(BRAIN + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
       .then(function (res) {
         return res.text().then(function (t) {
+          done();
           var j = null;
           try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
-          return { status: res.status, body: j || {} };
+          return { status: res.status, body: j && typeof j === "object" ? j : {} };
         });
-      }, function () {
+      })
+      .then(null, function () {
+        done();
         return { status: 0, body: { error: "Couldn't reach the AI server. Check your connection." } };
       });
   }
@@ -1294,17 +1301,8 @@
     reader.onload = function () {
       try {
         var j = JSON.parse(reader.result);
-        var added = L.mergeBackup(data, j, function (e) {
-          if (!e || typeof e.text !== "string" || !e.id) return null;
-          return {
-            id: String(e.id), created: +e.created || Date.now(), updated: +e.updated || Date.now(),
-            date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : today(), title: String(e.title || ""), text: e.text,
-            moods: Array.isArray(e.moods) ? e.moods.map(String) : [], source: e.source === "voice" ? "voice" : "typed",
-            seconds: +e.seconds || 0, versions: Array.isArray(e.versions) ? e.versions : [], readings: Array.isArray(e.readings) ? e.readings : [],
-            nightId: e.nightId ? String(e.nightId) : undefined,
-          };
-        });
-        save();
+        // Saved as a whole or not at all: a backup too big for the phone is undone, so later saves still work.
+        var added = L.restoreBackup(data, j, save);
         render();
         var bits = [];
         if (added.entries) bits.push(added.entries + (added.entries === 1 ? " dream" : " dreams"));
@@ -1312,6 +1310,7 @@
         if (added.mixes) bits.push(added.mixes + (added.mixes === 1 ? " mix" : " mixes"));
         toast(bits.length ? "Restored " + bits.join(", ") : "Nothing new in that backup");
       } catch (err) {
+        if (err && err.noSpace) { render(); toast("That backup doesn't fit on this phone. Nothing was restored."); return; }
         toast("That file isn't a Victis Sleep or Dream Journal backup.");
       }
     };
@@ -1441,7 +1440,14 @@
       case "import": document.getElementById("f-import").click(); break;
       case "forget-key":
         if (!confirm("Remove your AI key? Any AI balance left on it is lost. Your dreams stay.")) return;
-        brain("DELETE", "/key").then(function () {
+        brain("DELETE", "/key").then(function (r) {
+          // Only forget the key once the server has let go of it too (or no longer knows it); offline, the key would
+          // be lost from the phone while the server still held its balance.
+          if (!(r.status >= 200 && r.status < 300) && r.status !== 401 && r.status !== 404) {
+            flash = { place: "settings", kind: "error", text: (r.status && r.body.error) || "Couldn't reach the AI server, so your key is still here. Try again when you're online." };
+            render();
+            return;
+          }
           data.settings.aiKey = null;
           data.settings.balance = null;
           data.settings.freeWild = null;

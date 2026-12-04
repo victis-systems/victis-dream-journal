@@ -12,7 +12,6 @@
 (function (root) {
   "use strict";
 
-  var DAY = 86400000;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function ymd(ms) {
     var d = new Date(ms);
@@ -22,14 +21,41 @@
     var d = new Date(ms);
     return pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
-  /** "22:30" on the evening before `wakeDay`, or the same morning for times before noon, as ms. */
+  /** "07:30" as { hour, minute }, or null if it isn't a real clock time (so "00:30" stays half past midnight). */
+  function parseHM(text) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(text == null ? "" : text).trim());
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    return { hour: +m[1], minute: +m[2] };
+  }
+  /**
+   * "22:30" on the evening before `wakeDay`, or the same morning for times before noon, as ms. The day before is a
+   * calendar day, not 24 hours back, so the night the clocks change still lands on the right hour.
+   */
   function atTime(text, baseMs, evening) {
-    var m = /^(\d{1,2}):(\d{2})$/.exec(String(text || "").trim());
-    if (!m) return null;
+    var t = parseHM(text);
+    if (!t) return null;
     var d = new Date(baseMs);
-    d.setHours(+m[1], +m[2], 0, 0);
-    if (evening && +m[1] >= 12) d.setTime(d.getTime() - DAY);
+    if (evening && t.hour >= 12) d.setDate(d.getDate() - 1);
+    d.setHours(t.hour, t.minute, 0, 0);
     return d.getTime();
+  }
+  /** The next time the clock shows "07:00" (today if it's more than a minute ahead, otherwise tomorrow), as ms. */
+  function nextAt(text, now) {
+    var t = parseHM(text) || { hour: 7, minute: 0 }, base = now || Date.now(), d = new Date(base);
+    d.setHours(t.hour, t.minute, 0, 0);
+    if (d.getTime() <= base + 60000) {
+      // Tomorrow on the calendar, then the clock time again: adding 24 hours would ring an hour off when the clocks change.
+      d.setDate(d.getDate() + 1);
+      d.setHours(t.hour, t.minute, 0, 0);
+    }
+    return d.getTime();
+  }
+  /** The calendar date `days` days before `now` (YYYY-MM-DD), counted in days, not 24-hour blocks. */
+  function daysBefore(now, days) {
+    var d = new Date(now || Date.now());
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - days);
+    return ymd(d.getTime());
   }
   function hoursBetween(bed, wake) {
     if (!bed || !wake || wake <= bed) return null;
@@ -42,7 +68,7 @@
   }
 
   function recent(nights, days, now) {
-    var from = ymd((now || Date.now()) - (days - 1) * DAY);
+    var from = daysBefore(now, days - 1);
     return (nights || []).filter(function (n) { return n && n.date >= from && typeof n.hours === "number"; });
   }
   function averageHours(nights, days, now) {
@@ -63,7 +89,7 @@
    */
   function bedtimeSteadiness(nights, days, now) {
     var r = (nights || []).filter(function (n) {
-      return n && n.bedtime && n.date >= ymd((now || Date.now()) - (days - 1) * DAY);
+      return n && n.bedtime && n.date >= daysBefore(now, days - 1);
     });
     if (r.length < 3) return null;
     var mins = r.map(function (n) { return bedMinutes(n.bedtime); });
@@ -103,28 +129,51 @@
     return { shortDreams: shortDreams, otherDreams: otherDreams, themes: list };
   }
 
+  // A backup file can hold anything. Only plain strings and numbers are kept as text, so an object like
+  // {"toString": null} can't throw halfway through a restore.
+  function str(v) { return typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : ""; }
+  function num(v, lo, hi) { v = typeof v === "number" || typeof v === "string" ? Number(v) : NaN; return isFinite(v) && v >= lo && v <= hi ? v : null; }
+
   /** Cleans one night read from storage or a backup. Returns null if it isn't one. */
   function cleanNight(n) {
-    if (!n || typeof n !== "object" || !n.id || !/^\d{4}-\d{2}-\d{2}$/.test(n.date)) return null;
-    var num = function (v, lo, hi) { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? v : null; };
+    if (!n || typeof n !== "object" || !str(n.id) || !/^\d{4}-\d{2}-\d{2}$/.test(str(n.date))) return null;
     return {
-      id: String(n.id), date: n.date,
+      id: str(n.id), date: n.date,
       bedtime: num(n.bedtime, 0, 9e15), wake: num(n.wake, 0, 9e15),
       hours: num(n.hours, 0, 20), quality: num(n.quality, 1, 10), wakings: num(n.wakings, 0, 50),
-      worries: String(n.worries || "").slice(0, 4000),
-      mix: Array.isArray(n.mix) ? n.mix.map(String).slice(0, 5) : [],
-      dreamId: n.dreamId ? String(n.dreamId) : null,
+      worries: str(n.worries).slice(0, 4000),
+      mix: Array.isArray(n.mix) ? n.mix.map(str).filter(Boolean).slice(0, 5) : [],
+      dreamId: str(n.dreamId) || null,
       created: num(n.created, 0, 9e15) || Date.now(),
     };
   }
   function cleanMix(m) {
-    if (!m || typeof m !== "object" || !m.name || !Array.isArray(m.layers)) return null;
+    if (!m || typeof m !== "object" || !str(m.name) || !Array.isArray(m.layers)) return null;
     return {
-      id: String(m.id || m.name), name: String(m.name).slice(0, 40),
-      layers: m.layers.filter(function (l) { return l && l.id; }).slice(0, 5).map(function (l) {
-        var v = Number(l.volume);
-        return { id: String(l.id), volume: isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.6 };
+      id: str(m.id) || str(m.name), name: str(m.name).slice(0, 40),
+      layers: m.layers.filter(function (l) { return l && typeof l === "object" && str(l.id); }).slice(0, 5).map(function (l) {
+        var v = num(l.volume, -Infinity, Infinity);
+        return { id: str(l.id), volume: v != null ? Math.max(0, Math.min(1, v)) : 0.6 };
       }),
+    };
+  }
+  /**
+   * Cleans one dream read from a backup. Returns null if it isn't one. Its earlier versions and saved readings are
+   * cleaned too, because the dream's page draws them and a broken one would stop that page from opening.
+   */
+  function cleanEntry(e) {
+    if (!e || typeof e !== "object" || typeof e.text !== "string" || !str(e.id)) return null;
+    var time = function (v) { return num(v, 0, 9e15); };
+    return {
+      id: str(e.id), created: time(e.created) || Date.now(), updated: time(e.updated) || Date.now(),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(str(e.date)) ? e.date : ymd(Date.now()), title: str(e.title), text: e.text,
+      moods: Array.isArray(e.moods) ? e.moods.map(str).filter(Boolean) : [], source: e.source === "voice" ? "voice" : "typed",
+      seconds: num(e.seconds, 0, 1e7) || 0,
+      versions: Array.isArray(e.versions) ? e.versions.filter(function (v) { return v && typeof v === "object" && typeof v.text === "string"; })
+        .map(function (v) { return { text: v.text, title: str(v.title), at: time(v.at) }; }) : [],
+      readings: Array.isArray(e.readings) ? e.readings.filter(function (r) { return r && typeof r === "object" && typeof r.text === "string"; })
+        .map(function (r) { return { style: str(r.style), text: r.text, at: time(r.at) }; }) : [],
+      nightId: str(e.nightId) || undefined,
     };
   }
 
@@ -143,6 +192,8 @@
     if (!j || (j.app !== "victis-sleep" && j.app !== "dream-journal") || !Array.isArray(j.entries)) throw new Error("not a backup");
     var added = { entries: 0, nights: 0, mixes: 0 };
     var have = {};
+    data.nights = data.nights || [];
+    data.mixes = data.mixes || [];
     data.entries.forEach(function (e) { have["e" + e.id] = true; });
     (data.nights || []).forEach(function (n) { have["n" + n.id] = true; });
     (data.mixes || []).forEach(function (m) { have["m" + m.id] = true; });
@@ -161,6 +212,35 @@
       if (!c || have["m" + c.id]) return;
       data.mixes.push(c); have["m" + c.id] = true; added.mixes++;
     });
+    return added;
+  }
+  /**
+   * Restores a backup into `data` and saves it with `save` (which returns false when the phone is out of space).
+   * If the file is broken or won't fit, `data` is put back exactly as it was, so a failed restore can't leave
+   * half a backup in memory that then makes every later save fail too. Returns what was added, or throws.
+   */
+  function restoreBackup(data, j, save) {
+    var had = { entries: data.entries.length, nights: (data.nights || []).length, mixes: (data.mixes || []).length };
+    data.nights = data.nights || [];
+    data.mixes = data.mixes || [];
+    var undo = function () {
+      data.entries.length = had.entries;
+      data.nights.length = had.nights;
+      data.mixes.length = had.mixes;
+    };
+    var added;
+    try {
+      added = mergeBackup(data, j, cleanEntry);
+    } catch (err) {
+      undo();
+      throw err;
+    }
+    if (added.entries + added.nights + added.mixes && save() === false) {
+      undo();
+      var full = new Error("no space");
+      full.noSpace = true;
+      throw full;
+    }
     return added;
   }
 
@@ -185,10 +265,10 @@
   var GOALS = [6, 6.5, 7, 7.5, 8, 8.5, 9];
 
   var api = {
-    ymd: ymd, hm: hm, atTime: atTime, hoursBetween: hoursBetween, wakeAfter: wakeAfter,
+    ymd: ymd, hm: hm, parseHM: parseHM, atTime: atTime, nextAt: nextAt, hoursBetween: hoursBetween, wakeAfter: wakeAfter,
     averageHours: averageHours, bedtimeSteadiness: bedtimeSteadiness, sleepDebt: sleepDebt,
-    themesAfterShortNights: themesAfterShortNights, cleanNight: cleanNight, cleanMix: cleanMix,
-    makeBackup: makeBackup, mergeBackup: mergeBackup, BREATHING: BREATHING, breathAt: breathAt,
+    themesAfterShortNights: themesAfterShortNights, cleanNight: cleanNight, cleanMix: cleanMix, cleanEntry: cleanEntry,
+    makeBackup: makeBackup, mergeBackup: mergeBackup, restoreBackup: restoreBackup, BREATHING: BREATHING, breathAt: breathAt,
     TIMER_MINUTES: TIMER_MINUTES, GOALS: GOALS,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

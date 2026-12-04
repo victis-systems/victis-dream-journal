@@ -134,7 +134,17 @@ public class DreamVoicePlugin extends Plugin {
         short[] buf = new short[RATE / 10];
         while (recording) {
             int n = recorder.read(buf, 0, buf.length);
-            if (n <= 0) continue;
+            if (n <= 0) {
+                // The microphone was taken away (the audio system restarted): stop reading, keep what was heard.
+                if (n == AudioRecord.ERROR_DEAD_OBJECT) break;
+                // Any other error would come straight back: wait a little instead of spinning the processor.
+                try {
+                    Thread.sleep(20);
+                } catch (InterruptedException e) {
+                    break;
+                }
+                continue;
+            }
             long sum = 0;
             synchronized (lock) {
                 if (count + n > samples.length) {
