@@ -116,8 +116,8 @@
 /*
  * Dream Journal. Everything lives on the phone: dreams are kept in this app's own storage and never sent
  * anywhere, apart from the one paid AI reading the person asks for, which sends only that dream's text to
- * the Victis brain (https://systems-api.victis.systems): Wild Dream Mode free 5 times a month, otherwise paid with AI
- * blocks.
+ * the Victis brain (https://systems-api.victis.systems), paid with AI blocks. Wild Dreams is offered only for a dream
+ * the free reading found nothing in, and is free 5 times a month.
  *
  * Speaking a dream uses the DreamVoice plugin in the Android app: it records on the phone and turns the
  * speech into text with Whisper running on the phone itself, offline. In a browser there's no plugin, so
@@ -134,14 +134,17 @@
     { id: "gentle", name: "Gentle", about: "Warm and calm, like a kind friend who knows about dreams." },
     { id: "symbols", name: "Symbols", about: "A deeper read of each symbol, with a few possible meanings for each." },
     { id: "questions", name: "Questions", about: "A short read, then questions to think about against your own life." },
-    { id: "wild", name: "Wild Dream Mode", about: "For really strange dreams: a playful read, then a real analysis of it. Free 5 times a month. Interpretation, not science." },
   ];
+  // Wild Dreams isn't one of the styles to pick. It's offered only when the free reading (plain code, no AI) finds
+  // nothing in a dream, so AI readings come after the code has had its turn, never instead of it.
+  var WILD = { id: "wild", name: "Wild Dreams", about: "A playful read, then a real analysis of a dream the free reading couldn't find anything in. Interpretation, not science." };
+  var ALL_STYLES = STYLES.concat([WILD]);
   var MOODS = ["Calm", "Happy", "Scary", "Sad", "Strange", "Confusing", "Vivid", "Lucid"];
 
   // ---- Storage -------------------------------------------------------------------------------------------
   var data = load();
   function blank() {
-    return { entries: [], settings: { style: "plain", aiKey: null, balance: null, remaining: null, freeWild: null, sendOk: false } };
+    return { entries: [], settings: { style: "plain", aiKey: null, balance: null, freeWild: null, sendOk: false } };
   }
   function load() {
     try {
@@ -151,6 +154,8 @@
       var b = blank();
       if (!d || !Array.isArray(d.entries)) return b;
       d.settings = Object.assign(b.settings, d.settings || {});
+      if (d.settings.style === "wild") d.settings.style = "plain";
+      delete d.settings.remaining;
       return d;
     } catch (e) {
       return blank();
@@ -479,6 +484,13 @@
     html += "<h2>Themes</h2>";
     if (!a.themes.length && !a.categories.length) {
       html += '<p class="soft small">No common themes found in the words. Add a little more detail and they\'ll show up here.</p>';
+      // Only here, when the free reading found nothing: the way into Wild Dreams.
+      html +=
+        '<div class="card"><h3 style="margin-top:0">Wild Dreams</h3>' +
+        '<p class="small">The free reading couldn\'t find anything in this one. Send it to Wild Dreams for a playful read and a real analysis by AI.</p>' +
+        '<div class="row"><button class="btn primary" data-act="wild"' + (busy.read ? " disabled" : "") + ">" + (busy.read ? "Reading…" : "Send to Wild Dreams") + "</button></div>" +
+        '<p class="faint" style="margin-bottom:0">' + esc(freeWildText()) + ". After that, it uses AI blocks. Interpretation, not science.</p>" +
+        "</div>";
     } else {
       a.themes.forEach(function (t) {
         html += '<div class="card"><b>' + esc(t.name) + '</b> <span class="faint">(“' + esc(t.word) + '”)</span><p class="soft small">' + esc(t.note) + "</p></div>";
@@ -495,12 +507,12 @@
     // Paid layer.
     html += "<h2>Reading</h2>";
     (e.readings || []).slice().reverse().forEach(function (r) {
-      var s = STYLES.filter(function (x) { return x.id === r.style; })[0];
+      var s = ALL_STYLES.filter(function (x) { return x.id === r.style; })[0];
       html += '<div class="card"><div class="reading-head">' + esc(s ? s.name : r.style) + " · " + esc(when(r.at)) + '</div><div class="reading">' + esc(r.text) + "</div></div>";
     });
     if (flash && flash.entryId === e.id) html += '<div class="' + (flash.kind === "error" ? "error" : "notice") + '" role="alert">' + esc(flash.text) + "</div>";
     html +=
-      '<div class="card"><p class="small" style="margin-top:0">Get an AI reading of this dream: the feelings, people and symbols, and what it might be about. It uses your AI blocks, apart from Wild Dream Mode, which is free 5 times a month.</p>' +
+      '<div class="card"><p class="small" style="margin-top:0">Get an AI reading of this dream: the feelings, people and symbols, and what it might be about. It uses your AI blocks.</p>' +
       '<div class="row"><button class="btn primary" data-act="read"' + (busy.read ? " disabled" : "") + ">" + (busy.read ? "Reading…" : "Read this dream") + "</button>" +
       '<span class="faint">' + esc(styleName(data.settings.style)) + "</span></div>" +
       remainingLine() +
@@ -511,19 +523,17 @@
   }
 
   function styleName(id) {
-    var s = STYLES.filter(function (x) { return x.id === id; })[0];
+    var s = ALL_STYLES.filter(function (x) { return x.id === id; })[0];
     return s ? s.name : "Plain";
   }
   function freeWildText() {
     var f = data.settings.freeWild;
-    if (!f || typeof f.left !== "number") return "Wild Dream Mode: 5 free readings a month";
-    return f.left + " of " + f.perMonth + " free Wild readings left this month";
+    if (!f || typeof f.left !== "number") return "Free 5 times a month";
+    return f.left + " of " + f.perMonth + " free Wild Dreams readings left this month";
   }
   function remainingLine() {
-    var r = data.settings.remaining;
     var b = data.settings.balance;
-    var bits = [freeWildText()];
-    if (r) bits.push(r.week + " readings left this week, " + r.month + " this month");
+    var bits = [];
     if (typeof b === "number") bits.push(blocksText(b));
     return bits.length ? '<p class="faint" style="margin-bottom:0">' + esc(bits.join(" · ")) + "</p>" : "";
   }
@@ -579,10 +589,9 @@
     var s = data.settings;
     var html = "<h1>Settings</h1>";
     html += '<h2>AI readings</h2><div class="card">' +
-      '<p class="small" style="margin-top:0">The free part of the app (recording, the journal, themes and patterns) never needs the internet. AI readings are the paid part: each one uses AI blocks, apart from Wild Dream Mode, which is free 5 times a month.</p>' +
+      '<p class="small" style="margin-top:0">The free part of the app (recording, the journal, themes and patterns) never needs the internet. AI readings are the paid part: each one uses AI blocks.</p>' +
       (typeof s.balance === "number" ? "<p><b>" + esc(blocksText(s.balance)) + "</b></p>" : '<p class="soft small">No AI blocks added yet.</p>') +
-      '<p class="faint">' + esc(freeWildText()) + ". Past those, Wild readings use AI blocks too.</p>" +
-      (s.remaining ? '<p class="faint">' + s.remaining.week + " readings left this week, " + s.remaining.month + " this month. There's a weekly and a monthly limit so readings stay affordable.</p>" : "") +
+      '<p class="faint">Wild Dreams: offered when the free reading finds nothing in a dream. ' + esc(freeWildText()) + ", then AI blocks.</p>" +
       '<label for="f-code">Add a block code</label>' +
       '<div class="row"><input type="text" id="f-code" data-field="code" autocomplete="off" autocapitalize="characters" placeholder="VB-XXXX-XXXX-XXXX-XXXX" style="flex:1;min-width:200px" />' +
       '<button class="btn primary" data-act="redeem"' + (busy.redeem ? " disabled" : "") + ">" + (busy.redeem ? "Adding…" : "Add") + "</button></div>" +
@@ -681,7 +690,15 @@
     busy.read = true;
     flash = null;
     render();
-    var themes = DreamThemes.analyze(e.text).themes.map(function (t) { return t.name; });
+    var found = DreamThemes.analyze(e.text);
+    var themes = found.themes.map(function (t) { return t.name; });
+    // Wild Dreams only for a dream the free reading found nothing in (the brain checks the same).
+    if (style === "wild" && (found.themes.length || found.categories.length)) {
+      busy.read = false;
+      flash = { entryId: e.id, kind: "error", text: "Wild Dreams is for dreams the free reading couldn't find anything in." };
+      render();
+      return;
+    }
     var fail = function (text) {
       busy.read = false;
       flash = { entryId: e.id, kind: "error", text: text };
@@ -690,7 +707,7 @@
     // Wild Dream Mode is free a few times a month, so it can run before any block is added: the app makes its
     // anonymous AI key the first time. Every other style needs a block first.
     if (!data.settings.aiKey && style !== "wild") {
-      fail("Add a block code in Settings first. AI readings use AI blocks, apart from Wild Dream Mode, which is free 5 times a month.");
+      fail("Add a block code in Settings first. AI readings use AI blocks.");
       return;
     }
     ensureKey().then(function () {
@@ -699,23 +716,17 @@
       busy.read = false;
       if (typeof r.body.balance === "number") data.settings.balance = r.body.balance;
       if (r.body.freeWild) data.settings.freeWild = r.body.freeWild;
-      if (r.body.remaining) data.settings.remaining = r.body.remaining;
       if (r.status === 200 && r.body.ok) {
         e.readings = e.readings || [];
         e.readings.push({ style: style, text: r.body.reply, at: Date.now() });
         save();
         render();
-        if (r.body.free) toast("Free Wild reading. " + freeWildText() + ".");
+        if (r.body.free) toast("Free Wild Dreams reading. " + freeWildText() + ".");
         return;
       }
       save();
       if (r.status === 200) { fail(r.body.reply || "The reading didn't come back. You weren't charged."); return; }
       if (r.status === 402) { fail(r.body.freeWild && r.body.error ? r.body.error : "You're out of AI credits. Add a block code in Settings."); return; }
-      if (r.status === 429 && r.body.capped) {
-        var next = r.body.nextAt ? " The next one frees up " + when(r.body.nextAt) + "." : "";
-        fail("You've used your readings for now." + next + " You weren't charged.");
-        return;
-      }
       fail(r.body.error || "The reading didn't work. You weren't charged.");
     }, function (err) {
       fail(err.message);
@@ -851,6 +862,13 @@
         sheet = { kind: "style", entryId: e.id, style: data.settings.style };
         render();
         break;
+      case "wild":
+        if (!e) return;
+        if (!data.settings.sendOk && !confirm("The text of this dream goes to the Victis AI server and on to Anthropic's Claude to write the reading. Victis doesn't keep it. Nothing else from your journal is sent. Send it?")) return;
+        data.settings.sendOk = true;
+        save();
+        readDream(e, "wild");
+        break;
       case "close-sheet":
         if (ev.target !== el && el.classList.contains("sheet-back")) return;
         sheet = null;
@@ -873,7 +891,6 @@
         brain("DELETE", "/key").then(function () {
           data.settings.aiKey = null;
           data.settings.balance = null;
-          data.settings.remaining = null;
           data.settings.freeWild = null;
           save();
           render();

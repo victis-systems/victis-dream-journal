@@ -1,6 +1,6 @@
 # Dream Journal
 
-Dream Journal is an Android app from Victis. The person speaks a dream as soon as they wake (one big button), Whisper turns it into text on the phone, offline, and it's kept as a dated journal. The free layer (recording, the journal, themes, patterns, backup) needs no internet and no account. The paid layer is an AI reading of one dream through the Victis brain, paid with AI blocks; Wild Dream Mode readings are free 5 times a month per AI key, inside the 7-a-week / 20-a-month caps on every reading (Derek's calls, 2026-12-04). The brain reads only dreams or experiences the person describes and turns away questions and requests, above all how to build, make, remove or do anything.
+Dream Journal is an Android app from Victis. The person speaks a dream as soon as they wake (one big button), Whisper turns it into text on the phone, offline, and it's kept as a dated journal. The free layer (recording, the journal, themes, patterns, backup) needs no internet and no account. The paid layer is an AI reading of one dream through the Victis brain, paid with AI blocks; Wild Dreams is offered only when the free reading (themes and Hall and Van de Castle, plain code) finds nothing in a dream, never as a style to pick, so AI comes after the code has had its turn; it's free 5 times a month per AI key (1,000 a day for everyone), then AI blocks. Readings paid with blocks have no cap (Derek's calls, 2026-12-04). The brain reads only dreams or experiences the person describes and turns away questions and requests, above all how to build, make, remove or do anything.
 
 ## Rules
 
@@ -9,7 +9,7 @@ Dream Journal is an Android app from Victis. The person speaks a dream as soon a
 - **System fonts only.** Nothing is loaded from outside the app.
 - **Dreams stay on the phone.** Don't add accounts, cloud sync or analytics. The only network call is the AI reading the person asks for (`/api/ai/dream.analyze` on `https://systems-api.victis.systems`), which sends that one dream's text and the free theme names, plus the AI key's own wallet calls (`/api/key`, `/api/wallet`, `/api/wallet/redeem`).
 - **Free stays free.** Recording, the journal, themes and patterns are never put behind AI blocks.
-- **Readings are interpretation, not science.** The app and the brain both say so. Wild Dream Mode is a playful read plus a genuine analysis; its tone is Derek's call.
+- **Readings are interpretation, not science.** The app and the brain both say so. Wild Dreams is a playful read plus a genuine analysis; its tone is Derek's call.
 - **Secrets never go in the repo** (keystores, passwords, `local.properties`, keys).
 - **Never put sample dreams from real people in the app or the tests.** Test dreams are made up.
 
