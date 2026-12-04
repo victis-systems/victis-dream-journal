@@ -1,0 +1,7 @@
+/build/*
+!/build/.npmkeep
+
+# The Whisper model is downloaded at build time (see fetchWhisperModel in build.gradle).
+/src/main/assets/models/
+# CMake build files
+/.cxx/

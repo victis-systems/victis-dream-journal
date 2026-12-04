@@ -1,0 +1,19 @@
+{
+  "appId": "systems.victis.dreamjournal",
+  "appName": "Dream Journal",
+  "webDir": "www",
+  "backgroundColor": "#0b0a1a",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "path": "android",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

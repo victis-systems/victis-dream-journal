@@ -1,0 +1,132 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "systems.victis.dreamjournal"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "systems.victis.dreamjournal"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0.0"
+        // Phones are arm64; x86_64 is for the emulator on a PC.
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
+        // Whisper is far too slow unoptimised, so the native code is an optimised build in debug too.
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_BUILD_TYPE=Release"
+            }
+        }
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Release signing. The keystore and its passwords never go in git (see
+    // BUILD.md). The settings file is read from the path in the
+    // VICTIS_KEYSTORE_PROPERTIES environment variable when that is set, so it
+    // can live outside the repo next to the keystore; otherwise from
+    // android-app/android/keystore.properties, which git ignores.
+    def keystorePropsPath = System.getenv("VICTIS_KEYSTORE_PROPERTIES")
+    def keystorePropsFile = keystorePropsPath ? file(keystorePropsPath) : rootProject.file("keystore.properties")
+    if (keystorePropsPath && !keystorePropsFile.exists()) {
+        throw new GradleException("VICTIS_KEYSTORE_PROPERTIES points to ${keystorePropsFile}, which doesn't exist.")
+    }
+    if (keystorePropsFile.exists()) {
+        def keystoreProps = new Properties()
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+        def missing = ["storeFile", "storePassword", "keyAlias", "keyPassword"].findAll { !keystoreProps[it] }
+        if (missing) {
+            throw new GradleException("${keystorePropsFile} is missing: ${missing.join(', ')}")
+        }
+        def storeFilePath = keystorePropsFile.parentFile.toPath().resolve(keystoreProps["storeFile"].toString()).toFile()
+        if (!storeFilePath.exists()) {
+            throw new GradleException("The keystore named in ${keystorePropsFile} doesn't exist: ${storeFilePath}")
+        }
+        signingConfigs {
+            release {
+                storeFile storeFilePath
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.release
+    } else {
+        logger.warn("No keystore settings found, so the release build is unsigned and Play won't take it. See BUILD.md.")
+    }
+    // whisper.cpp and the JNI bridge, built from source (src/main/cpp, and the whisper.cpp submodule).
+    ndkVersion = "28.0.13004108"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+    // The speech model is read straight from the APK, so it must not be compressed.
+    androidResources {
+        noCompress += ["bin"]
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+// Whisper's English speech model (ggml-base.en, 5-bit, MIT licence, from the whisper.cpp project on
+// Hugging Face, pinned to one commit). It's downloaded once at build time, checked against its SHA-256, and
+// packed into the app, so the app itself never downloads anything for speech. The file is ignored by git.
+def whisperModel = file("src/main/assets/models/ggml-base.en-q5_1.bin")
+def whisperModelUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin"
+def whisperModelSha256 = "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"
+
+def sha256Of = { File f ->
+    def md = java.security.MessageDigest.getInstance("SHA-256")
+    f.withInputStream { ins ->
+        byte[] buf = new byte[1 << 16]
+        int n
+        while ((n = ins.read(buf)) > 0) md.update(buf, 0, n)
+    }
+    md.digest().collect { String.format("%02x", it) }.join("")
+}
+
+tasks.register("fetchWhisperModel") {
+    outputs.file(whisperModel)
+    doLast {
+        if (whisperModel.exists() && sha256Of(whisperModel) == whisperModelSha256) return
+        whisperModel.parentFile.mkdirs()
+        def part = new File(whisperModel.path + ".part")
+        logger.lifecycle("Downloading the Whisper model (about 60 MB)...")
+        new URL(whisperModelUrl).withInputStream { ins -> part.withOutputStream { it << ins } }
+        def got = sha256Of(part)
+        if (got != whisperModelSha256) {
+            part.delete()
+            throw new GradleException("The Whisper model download didn't match its SHA-256 (got ${got}).")
+        }
+        if (whisperModel.exists()) whisperModel.delete()
+        if (!part.renameTo(whisperModel)) throw new GradleException("Couldn't move the Whisper model into place.")
+    }
+}
+preBuild.dependsOn("fetchWhisperModel")
