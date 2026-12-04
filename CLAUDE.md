@@ -1,6 +1,6 @@
 # Dream Journal
 
-Dream Journal is an Android app from Victis. The person speaks a dream as soon as they wake (one big button), Whisper turns it into text on the phone, offline, and it's kept as a dated journal. The free layer (recording, the journal, themes, patterns, backup) needs no internet and no account. The paid layer is an AI reading of one dream through the Victis brain, paid with AI blocks.
+Dream Journal is an Android app from Victis. The person speaks a dream as soon as they wake (one big button), Whisper turns it into text on the phone, offline, and it's kept as a dated journal. The free layer (recording, the journal, themes, patterns, backup) needs no internet and no account. The paid layer is an AI reading of one dream through the Victis brain, paid with AI blocks; Wild Dream Mode readings are free 5 times a month per AI key, inside the 7-a-week / 20-a-month caps on every reading (Derek's calls, 2026-12-04). The brain reads only dreams or experiences the person describes and turns away questions and requests, above all how to build, make, remove or do anything.
 
 ## Rules
 
